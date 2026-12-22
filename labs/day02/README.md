@@ -138,6 +138,7 @@ sst에서 두 지점의 값을 다시 읽어 '합 ÷ 일수'로 계산했다.
 | 파일 | 내용 |
 |---|---|
 | [my_sst.ipynb](my_sst.ipynb) | 분석 코드, 그림, 검산 |
+| [sst_report_map.html](sst_report_map.html) | 지도를 왼쪽에 고정한 HTML 판 (내려받아 브라우저에서 열기) |
 | [sst_report.html](sst_report.html) | 이 내용의 HTML 판 (내려받아 브라우저에서 열기) |
 | [nb01_grid.ipynb](nb01_grid.ipynb) | 격자 실습 노트북 |
 | [busan_2020_2024.nc](busan_2020_2024.nc) | 일별 수온 자료 |
