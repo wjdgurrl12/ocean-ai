@@ -6,6 +6,7 @@ labs/day03/hidden_fish/game.html
 labs/day03/hidden_fish/_*.html
 labs/day03/hidden_fish/*.pt
 labs/day03/hidden_fish/ai_masks/
+labs/day03/hidden_fish/art_trial/
 labs/day03/hidden_fish/hidden_fish_records*.csv
 
 # 연습용 노트북
