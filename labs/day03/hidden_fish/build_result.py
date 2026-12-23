@@ -364,11 +364,14 @@ def main():
     puzzles = load_art(art)
     if a.demo:
         records, ai = demo_data(puzzles)
+        if a.ai:                      # 사람 기록만 가짜, AI 답은 실제 파일을 쓴다
+            ai = load_ai(a.ai)
     else:
         records = load_records(a.records or sorted(HERE.glob("*records*.csv")), automatic=not a.records)
         inside = art / "ai_art_results.csv"      # 게임 화면과 같은 순서로 찾는다
         ai = load_ai(a.ai or (inside if inside.is_file() else HERE / "ai_art_results.csv"))
     result = summarize(puzzles, records, ai, a.demo)
+    result["realAI"] = bool(a.demo and a.ai)
     page = (HERE / "result_template.html").read_text(encoding="utf-8")
     assert page.count("/*DATA*/null") == 1
     page = page.replace("/*DATA*/null", json.dumps(result, ensure_ascii=False).replace("<", "\\u003c"))

@@ -280,7 +280,7 @@ function el(tag, attrs = {}, ...kids) {
   return node;
 }
 const sec = v => v === null ? "기록 없음" : `${v}초`;
-if (D.demo) { document.querySelectorAll(".fake").forEach(n => n.hidden = false); document.title = "[예시 데이터] " + document.title; document.documentElement.style.setProperty("--bar", "44px"); }
+if (D.demo) { document.querySelectorAll(".fake").forEach(n => { n.hidden = false; if (D.realAI) n.textContent = "예시 화면: 사람 기록은 가짜이고, AI 결과만 실제입니다"; }); document.title = "[예시 데이터] " + document.title; document.documentElement.style.setProperty("--bar", "44px"); }
 
 /* 설명 풍선 */
 const tip = $("tip"), hideTip = () => { if (tip.matches(":popover-open")) tip.hidePopover(); };
