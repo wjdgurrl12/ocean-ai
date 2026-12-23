@@ -158,13 +158,15 @@ th:first-child { text-align:left; } thead th { font-weight:400; color:var(--soft
 }
 @media (max-width:440px) { #route .two { grid-template-columns:minmax(0,1fr); gap:12px; } #picker img { width:55px; height:40px; } #picker { gap:4px; } }
 @media (min-width:1500px) and (min-height:850px) { body { font-size:21px; } .note, #seas li, .pair, #duo figcaption span { font-size:18px; } .rules p, #says, table, #duo figcaption { font-size:19px; } h3 { font-size:25px; } }
+  .think { margin: 0 0 14px; padding: 12px 18px; border-left: 6px solid currentColor; border-radius: 6px; background: rgba(255,255,255,.55); color: #331a42; font-weight: 700; max-width: 46em; }
+  .think b { display: block; font-size: .8em; opacity: .7; }
 </style>
 </head>
 <body>
 <header id="top">
   <div class="say">
     <h1>{{title}}</h1>
-    <p>숨은 물고기 찾기 게임을 만들면서 서버 GPU를 두 번 썼습니다. 한 번은 물고기 찾는 AI를 가르칠 때, 한 번은 바닷속 그림을 그릴 때입니다.</p>
+    <p>수중 사진으로 사람과 AI가 겨루는 게임을 떠올렸다가, 만화 그림 숨은그림찾기로 바꿔 갔습니다. 생각이 바뀐 순서대로 적었습니다. 서버 GPU는 AI를 가르칠 때와 바다를 그릴 때, 두 번 썼습니다.</p>
     <p>{{legend}}</p>
   </div>
   <div class="art"><img src="{{hero}}" alt="서버 GPU에서 AI가 그린 만화풍 산호 바다. 물고기는 아직 없다."></div>
@@ -180,12 +182,14 @@ th:first-child { text-align:left; } thead th { font-weight:400; color:var(--soft
 
 <main>
 <section class="part" id="data"><div class="wrap">
+  <p class="think"><b>생각 1</b>수중 사진 속 숨은 물고기를 사람과 AI가 누가 잘 찾는지 겨뤄 보면 어떨까?</p>
   <h2>재료는 수중 사진과 정답 그림 {{total}}쌍</h2>
   <p class="lead">SUIM이라는 공개 연구 자료입니다. 정답 그림은 사진의 픽셀마다 물고기, 산호, 바위 같은 이름표를 색으로 칠한 것입니다. 수업 사진은 공개할 수 없어서, 사진 한 쌍을 점 하나로 나타냈습니다.</p>
   <ul id="dots"></ul>
 </div></section>
 
 <section class="part gpu" id="learn"><div class="wrap">
+  <p class="think"><b>생각 2</b>겨루려면 AI도 물고기를 찾을 줄 알아야 한다. 먼저 사진으로 가르치자.</p>
   <h2>서버 GPU 한 장으로 물고기 찾는 AI를 가르쳤다</h2>
   <p class="lead">{{find_model}}라는 AI에게 사진 {{train}}장을 {{epochs}}번 반복해서 보여 줬습니다. 한 번 다 보는 것을 1에폭이라고 합니다. 서버에는 {{server_gpu}}가 {{server_count}}장 있고, 그중 한 장만 썼습니다.</p>
   <div class="learn">
@@ -204,6 +208,7 @@ th:first-child { text-align:left; } thead th { font-weight:400; color:var(--soft
 </div></section>
 
 <section class="part gpu next" id="photos"><div class="wrap">
+  <p class="think"><b>생각 3</b>배운 AI는 게임 사진에서 얼마나 찾을까?</p>
   <h2>사진 게임에서는 {{photos}}장 중 {{right}}장을 맞혔다</h2>
   <p class="lead">AI도 사람처럼 사진마다 한 곳만 누르게 했습니다. 그런데 {{right}}장 중 {{luck}}장은 AI의 확신이 낮고 칠한 곳도 정답과 겹치지 않았습니다. 실력보다 운에 가깝습니다.</p>
   <div id="shoal"></div>
@@ -212,6 +217,7 @@ th:first-child { text-align:left; } thead th { font-weight:400; color:var(--soft
 </div></section>
 
 <section class="part gpu" id="paint" style="border-top:2px solid var(--line)"><div class="wrap">
+  <p class="think"><b>생각 4</b>있는 사진으로만 겨루지 말고, 비슷한 느낌의 애니메이션 그림을 만들어 숨은그림처럼 찾게 하면 더 재미있겠다.</p>
   <h2>서버 GPU로 만화풍 바다 {{seas}}장을 그렸다</h2>
   <p class="lead">정답 그림에서 산호와 바위의 자리만 가져와 색 덩어리로 밑그림을 만들었습니다. 그 위에 그림 AI인 {{draw_model}}이 산호와 바위를 그렸습니다. 수업 사진은 쓰지 않았습니다.</p>
   <ul id="seas"></ul>
@@ -219,6 +225,7 @@ th:first-child { text-align:left; } thead th { font-weight:400; color:var(--soft
 </div></section>
 
 <section class="part {{new_class}}" id="hide"><div class="wrap">
+  <p class="think"><b>생각 5</b>그려 보니 물고기가 바로 보였다. 더 숨기자.</p>
   <h2>{{hide_title}}</h2>
   <p class="lead">{{hide_where}}</p>
   <div class="hide">
@@ -240,6 +247,7 @@ th:first-child { text-align:left; } thead th { font-weight:400; color:var(--soft
 </div></section>
 
 <section class="part see" id="compare"><div class="wrap">
+  <p class="think"><b>생각 6</b>정말 더 숨었는지 같은 바다를 나란히 놓고 보자.</p>
   <div class="head"><div><h2>{{compare_title}}</h2><p class="lead">{{compare_lead}} 먼저 눈으로 찾아보세요.</p></div>
     <button type="button" id="reveal"></button></div>
   <div id="picker"></div>
@@ -250,6 +258,7 @@ th:first-child { text-align:left; } thead th { font-weight:400; color:var(--soft
 </div></section>
 
 <section class="part" id="cartoon" {{solved_hidden}}><div class="wrap">
+  <p class="think"><b>생각 7</b>사진에서 잘 찾던 AI는 이 만화 그림에서도 찾을까?</p>
   <h2>찾는 AI는 만화 그림 {{cartoon}}장 중 {{cartoon_right}}장을 맞혔다</h2>
   <p class="lead">이 AI는 실제 수중 사진으로만 배웠고, 만화 그림은 처음 봤습니다. 사진 게임과 똑같이 한 장에 한 곳만 누르게 했습니다. {{same_spot}}</p>
   <div id="versus"></div>
@@ -257,8 +266,10 @@ th:first-child { text-align:left; } thead th { font-weight:400; color:var(--soft
 </div></section>
 
 <section class="part" id="limits"><div class="wrap">
-  <h2>이 결과로 말할 수 없는 것</h2>
+  <p class="think"><b>생각 8</b>마지막에는 GPU에 사진을 애니메이션으로 바꾸는 모델을 띄워 사진을 바꾸고, 그 그림으로 다시 학습한 AI와 대결해 보고 싶었다.</p>
+  <h2>한계: 시간이 없어 못 한 것과 말할 수 없는 것</h2>
   <ul class="limits">
+    <li><h3>사진을 애니메이션으로 바꿔 다시 학습시키지 못했습니다</h3><p>시간이 부족해서 하지 못했습니다. 지금 찾는 AI는 실제 사진만 배웠고, 만화 바다는 사진을 바꾼 것이 아니라 산호와 바위의 배치만 빌려 새로 그렸습니다.</p></li>
     <li><h3>걸린 시간은 GPU의 순수한 성능이 아닙니다</h3><p>서버 GPU는 여럿이 함께 씁니다. 다른 사람의 작업에 따라 시간이 달라질 수 있습니다.</p></li>
     <li><h3>PC보다 몇 배 빠른지는 모릅니다</h3><p>제 PC({{pc_gpu}})에서는 같은 학습과 그림 작업의 시간을 재지 않았습니다.</p></li>
     <li><h3>{{solved_title}}</h3><p>{{solved}}</p></li>
