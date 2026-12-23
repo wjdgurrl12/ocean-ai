@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨은 물고기 찾기</title>
+<style>
+:root { --bg:#13201f; --panel:#1c2d2b; --line:#38504c; --ink:#eef4ef; --soft:#a9bcb5; --mark:#ffe600; --hit:#7fe0a3; --miss:#ff9d86; --ai:#6fd3ff; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font:17px/1.6 "Malgun Gothic","Apple SD Gothic Neo",sans-serif; word-break:keep-all; }
+main { width:min(100% - 32px, 920px); margin:0 auto; padding:24px 0 40px; }
+h1 { font-size:clamp(30px,6vw,48px); line-height:1.2; margin:6vh 0 12px; }
+h2 { font-size:26px; margin:0 0 8px; }
+p { margin:0 0 16px; max-width:36em; }
+.soft { color:var(--soft); }
+label, legend { font-weight:700; display:block; padding:0; margin-bottom:6px; }
+fieldset { border:0; padding:0; margin:0 0 24px; }
+input[type=text] { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; width:min(100%,280px); margin-bottom:24px; }
+.choices { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.choices label { position:relative; margin:0; padding:12px 14px 14px; border:2px solid var(--line); border-radius:6px; font-size:24px; line-height:1.3; cursor:pointer; }
+.choices input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.choices i { display:block; height:6px; margin-top:8px; background:currentColor; }
+.choices label:hover { border-color:var(--soft); }
+.choices label:has(:checked) { background:var(--mark); border-color:var(--mark); color:#1b1b00; }
+.choices label:has(:focus-visible) { outline:3px solid var(--ai); outline-offset:2px; }
+button { font:inherit; font-weight:700; border-radius:6px; padding:10px 22px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; }
+button.main { background:var(--mark); border-color:var(--mark); color:#1b1b00; }
+button:hover { filter:brightness(1.12); }
+:focus-visible { outline:3px solid var(--ai); outline-offset:2px; }
+.bar { display:flex; justify-content:space-between; gap:16px; margin-bottom:10px; font-variant-numeric:tabular-nums; }
+#stage { position:relative; margin:0 auto; background:var(--panel); overflow:hidden; }
+#stage canvas { display:block; width:100%; height:100%; }
+#stage #lines { position:absolute; inset:0; pointer-events:none; }
+#stage.ask { cursor:crosshair; }
+#cover { position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:16px; font-size:24px; font-weight:700; pointer-events:none; }
+.under { min-height:92px; padding-top:14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+#verdict { font-size:21px; font-weight:700; }
+.hit { color:var(--hit); } .miss { color:var(--miss); }
+.key { font-size:15px; }
+.key i { display:inline-block; width:18px; height:4px; vertical-align:4px; margin:0 5px 0 12px; }
+.key i:first-child { margin-left:0; }
+#score { font-size:clamp(40px,9vw,68px); font-weight:700; line-height:1.15; color:var(--mark); }
+/* 시작과 끝은 얕은 물빛, 사진을 보는 화면은 원래의 어두운 바탕 그대로 */
+body[data-screen=start], body[data-screen=end] { --bg:#0f525c; --panel:#0b424b; --line:#4b8389; --soft:#bcd9d4; }
+body[data-screen=start] main { width:100%; padding:0; }
+#start { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); min-height:100vh; }
+.intro { padding:40px 48px 40px max(32px, calc(50vw - 560px)); align-self:center; }
+.intro h1 { font-size:clamp(40px,5.4vw,72px); line-height:1.08; letter-spacing:-.045em; margin:0 0 20px; }
+.intro form { max-width:400px; }
+.intro input[type=text] { width:100%; }
+.intro button.main { font-size:20px; padding:12px 36px; }
+#reef { display:flex; flex-direction:column; margin:0; background:#0b424b; }
+#reef div { position:relative; flex:1; }
+#pattern { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; }
+#reef figcaption { padding:14px 24px 18px; min-height:60px; }
+
+.sound { border:0; padding:0; font-size:15px; font-weight:400; line-height:inherit; color:var(--soft); text-decoration:underline; text-underline-offset:4px; }
+.intro .sound { margin-left:20px; }
+
+.bar { align-items:center; }
+.bar > :last-child { display:flex; gap:20px; }
+#track { display:flex; align-items:center; gap:5px; height:14px; }
+#track i { position:relative; width:14px; height:14px; flex:none; }
+#track i::before, #track i::after { content:""; position:absolute; }
+#track .todo::before { inset:5px; border-radius:50%; background:var(--line); }
+#track .now::before { inset:1px; border-radius:50%; border:2px solid var(--ink); }
+#track .hit::before { inset:0; border-radius:50%; background:var(--hit); }
+#track .miss::before, #track .miss::after { left:-1px; right:-1px; top:5.5px; height:3px; background:var(--miss); transform:rotate(45deg); }
+#track .miss::after { transform:rotate(-45deg); }
+#track .skip::before { left:1px; right:1px; top:5.5px; height:3px; background:var(--soft); }
+#verdict { transform-origin:left center; }
+
+.result { display:grid; grid-template-columns:auto minmax(0,1fr); gap:20px 56px; align-items:center; margin:12px 0 24px; }
+#score { font-size:clamp(72px,14vw,136px); line-height:1; letter-spacing:-.05em; white-space:nowrap; }
+.compare { display:grid; grid-template-columns:auto minmax(0,1fr) 3.2em; gap:14px 14px; align-items:center; margin:0; font-variant-numeric:tabular-nums; }
+.compare dt, .compare dd { margin:0; }
+.compare .rail { height:18px; background:var(--panel); }
+.compare .rail i { display:block; height:100%; transform-origin:left; background:var(--soft); }
+.compare .me { font-weight:700; }
+.compare .rail.me i { background:var(--mark); }
+.compare .wait { grid-column:2 / 4; color:var(--soft); border:1px dashed var(--line); padding:2px 10px; font-size:15px; }
+.row { display:flex; flex-wrap:wrap; gap:10px; margin:20px 0 28px; }
+.scroll { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+th,td { text-align:left; padding:7px 14px 7px 0; border-bottom:1px solid var(--line); white-space:nowrap; }
+@media (max-width:760px) {
+  #start { grid-template-columns:minmax(0,1fr); }
+  .intro { padding:28px 16px 32px; }
+  #reef { order:-1; height:260px; }
+  .bar { flex-wrap:wrap; gap:6px 16px; }
+  #track { order:3; width:100%; }
+  .result { grid-template-columns:minmax(0,1fr); }
+}
+</style>
+</head>
+<body>
+<main>
+<section id="start">
+  <div class="intro">
+  <h1>숨은 물고기 찾기</h1>
+  <p>사진이 잠깐 나타났다 사라집니다. 물고기가 있던 자리를 클릭하세요.</p>
+  <p class="soft">모두 <span id="count"></span>장이고, 한 장에 한 번만 클릭할 수 있습니다. 상어와 가오리, 해마도 물고기입니다.</p>
+  <form id="form">
+    <label for="name">별명</label>
+    <input type="text" id="name" maxlength="20" autocomplete="off" required>
+    <fieldset>
+      <legend>사진을 보여 주는 시간</legend>
+      <div class="choices">
+        <label><input type="radio" name="ms" value="500">0.5초<i style="width:25%"></i></label>
+        <label><input type="radio" name="ms" value="1000" checked>1초<i style="width:50%"></i></label>
+        <label><input type="radio" name="ms" value="2000">2초<i style="width:100%"></i></label>
+      </div>
+    </fieldset>
+    <button class="main">시작</button>
+    <button type="button" class="sound" data-sound></button>
+  </form>
+  <div id="saved" class="row" hidden>
+    <button type="button" data-csv>지금까지 기록 내려받기 (<span id="savedCount"></span>명)</button>
+  </div>
+  </div>
+  <figure id="reef">
+    <div><canvas id="pattern" role="img" aria-label="물고기 한 마리가 숨어 있는 물결무늬"></canvas></div>
+    <figcaption id="hint" aria-live="polite"></figcaption>
+  </figure>
+</section>
+
+<section id="play" hidden>
+  <div class="bar"><span id="progress"></span><span id="track" role="img"></span><span><span id="tally"></span><button type="button" class="sound" data-sound></button></span></div>
+  <div id="stage"><canvas id="canvas"></canvas><canvas id="lines" hidden></canvas><div id="cover"></div></div>
+  <div class="under">
+    <div>
+      <div id="verdict" aria-live="polite"></div>
+      <div id="key" class="key soft"></div>
+    </div>
+    <div>
+      <button type="button" id="skip" hidden>못 봤어요</button>
+      <button type="button" id="next" class="main" hidden>다음 사진</button>
+    </div>
+  </div>
+</section>
+
+<section id="end" hidden>
+  <h2 id="who"></h2>
+  <div class="result">
+    <div id="score"></div>
+    <dl class="compare">
+      <dt class="me">내가 찾은 수</dt><dd class="rail me"><i id="myBar"></i></dd><dd class="me" id="myNumber"></dd>
+      <dt>아무 데나 찍으면</dt><dd class="rail"><i id="luckBar"></i></dd><dd id="luckNumber"></dd>
+      <dt>AI</dt><dd class="wait">아직 채점하지 않았습니다</dd>
+    </dl>
+  </div>
+  <p id="summary"></p>
+  <div class="row">
+    <button type="button" class="main" id="again">다음 사람 시작</button>
+    <button type="button" data-csv>전체 기록 내려받기 (CSV)</button>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>순서</th><th>사진</th><th>결과</th><th>클릭까지</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</section>
+</main>
+
+<script>
+const ITEMS = /*ITEMS*/[];
+const STORE = "hidden-fish-v1";
+const $ = id => document.getElementById(id);
+const ctx = $("canvas").getContext("2d");
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const frame = () => new Promise(r => requestAnimationFrame(r));
+let game, item, askedAt, open = false;
+
+// 효과음과 움직임은 답을 기록한 뒤와 시작·끝 화면에서만 쓴다.
+// "준비"부터 클릭할 때까지는 quiet()로 모두 멈춘다. 노출 시간과 집중에 영향을 주지 않기 위해서다.
+const SOUND = "hidden-fish-sound";
+const TUNES = { hit: [[659, 0], [988, .09]], miss: [[262, 0], [208, .13]], end: [[523, 0], [659, .11], [784, .22], [1047, .33]] };
+let soundOn = true, audio, voices = [], moves = [];
+try { soundOn = localStorage.getItem(SOUND) !== "off"; } catch { /* 저장이 막혀도 소리는 난다 */ }
+function play(name) {
+  if (!soundOn) return;
+  try {
+    audio ??= new AudioContext();
+    audio.resume();
+    for (const [pitch, after] of TUNES[name]) {
+      const at = audio.currentTime + after, tone = audio.createOscillator(), volume = audio.createGain();
+      tone.type = "triangle"; tone.frequency.value = pitch;
+      volume.gain.setValueAtTime(.0001, at);
+      volume.gain.exponentialRampToValueAtTime(.16, at + .012);
+      volume.gain.exponentialRampToValueAtTime(.0001, at + .26);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(at); tone.stop(at + .28);
+      voices.push(tone);
+    }
+  } catch { /* 소리를 못 내도 게임은 계속한다 */ }
+}
+function move(el, steps, ms) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  moves.push(el.animate(steps, { duration: ms, easing: "cubic-bezier(.2,.8,.3,1)" }));
+}
+function quiet() {
+  for (const v of voices) v.stop();
+  for (const m of moves) m.cancel();
+  voices = []; moves = [];
+}
+function soundLabel() { for (const b of document.querySelectorAll("[data-sound]")) b.textContent = soundOn ? "소리 끄기" : "소리 켜기"; }
+for (const b of document.querySelectorAll("[data-sound]")) b.addEventListener("click", () => {
+  soundOn = !soundOn; if (!soundOn) quiet();
+  try { localStorage.setItem(SOUND, soundOn ? "on" : "off"); } catch { /* 이번 창에서만 유지 */ }
+  soundLabel();
+});
+soundLabel();
+
+function track(asking) {
+  const kinds = game.results.map(r => r.hit ? "hit" : r.skipped ? "skip" : "miss");
+  const count = k => kinds.filter(x => x === k).length;
+  $("track").setAttribute("aria-label", `찾음 ${count("hit")}, 놓침 ${count("miss")}, 못 봄 ${count("skip")}, 남음 ${game.order.length - kinds.length}`);
+  $("track").replaceChildren(...game.order.map((_, i) => {
+    const cell = document.createElement("i");
+    cell.className = kinds[i] ?? (asking && i === kinds.length ? "now" : "todo");
+    return cell;
+  }));
+}
+
+let memory = [];
+function loadRecords() {
+  try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return memory; }
+}
+function saveRecords(list) {
+  memory = list;
+  try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { /* 저장이 막힌 브라우저에서는 창을 닫기 전까지만 유지 */ }
+}
+function show(id) { document.body.dataset.screen = id; for (const s of ["start", "play", "end"]) $(s).hidden = s !== id; scrollTo(0, 0); }
+
+async function image(src) { const im = new Image(); im.src = src; await im.decode(); return im; }
+async function pixels(src, w, h) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(await image(src), 0, 0);
+  const d = x.getImageData(0, 0, w, h).data, out = new Uint8Array(w * h);
+  for (let i = 0; i < out.length; i++) out[i] = d[i * 4];
+  return out;
+}
+function outline(zone, w, h, color, gap) {
+  // 물고기 바깥쪽 gap~gap+2픽셀을 칠한다. 물고기 자체는 가리지 않는다.
+  const reach = gap + 2, inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && zone[y * w + x] === 255;
+  const pen = $("lines").getContext("2d");
+  pen.fillStyle = color;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (inside(x, y)) continue;
+    let near = false, touch = false;
+    for (const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]]) {
+      if (inside(Math.round(x + a * reach), Math.round(y + b * reach))) near = true;
+      if (gap && inside(Math.round(x + a * gap), Math.round(y + b * gap))) touch = true;
+    }
+    if (near && !touch) pen.fillRect(x, y, 1, 1);
+  }
+}
+function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("name").value.trim();
+  if (!name) return;
+  game = { player: name, ms: Number(new FormData(e.target).get("ms")), at: new Date().toISOString(),
+           order: shuffle(ITEMS), results: [] };
+  show("play"); round();
+});
+
+async function round() {
+  quiet();
+  item = game.order[game.results.length];
+  $("progress").textContent = `${game.results.length + 1} / ${game.order.length}`;
+  $("tally").textContent = `찾은 물고기 ${game.results.filter(r => r.hit).length}`;
+  track(true);
+  $("verdict").textContent = ""; $("key").textContent = "";
+  $("skip").hidden = $("next").hidden = true;
+  $("canvas").width = item.w; $("canvas").height = item.h;
+  $("lines").width = item.w; $("lines").height = item.h; $("lines").hidden = true;
+  $("stage").style.aspectRatio = `${item.w} / ${item.h}`;
+  $("stage").style.width = `min(100%, calc((100vh - 200px) * ${item.w / item.h}))`;
+  $("cover").textContent = "준비";
+  const [photo, zone] = await Promise.all([image(item.photo), pixels(item.zone, item.w, item.h), wait(1200)]);
+  item.live = { photo, zone };
+  $("cover").textContent = "";
+  await frame(); ctx.drawImage(photo, 0, 0); const from = performance.now();
+  // 화면이 갱신되는 순간에 맞춰 지운다
+  let now; do { await frame(); now = performance.now(); } while (now - from < game.ms - 8);
+  ctx.clearRect(0, 0, item.w, item.h);
+  item.live.shown = Math.round(now - from);
+  $("cover").textContent = "물고기가 어디 있었나요?";
+  $("stage").classList.add("ask"); $("skip").hidden = false;
+  askedAt = performance.now(); open = true;
+}
+
+$("stage").addEventListener("click", e => {
+  if (!open) return;
+  const box = $("canvas").getBoundingClientRect();
+  const x = Math.min(item.w - 1, Math.max(0, Math.floor((e.clientX - box.left) / box.width * item.w)));
+  const y = Math.min(item.h - 1, Math.max(0, Math.floor((e.clientY - box.top) / box.height * item.h)));
+  answer(x, y);
+});
+$("skip").addEventListener("click", () => { if (open) answer(null, null); });
+
+async function answer(x, y) {
+  open = false;
+  const took = Math.round(performance.now() - askedAt), { photo, zone, shown } = item.live;
+  const value = x === null ? 0 : zone[y * item.w + x];
+  const result = { id: item.id, x, y, hit: value > 0, exact: value === 255, skipped: x === null, took, shown, chance: item.chance };
+  game.results.push(result);
+  $("stage").classList.remove("ask"); $("skip").hidden = true; $("cover").textContent = "";
+  ctx.drawImage(photo, 0, 0);
+  if (x !== null) {
+    for (const [color, width] of [["#13201f", 6], [result.hit ? "#7fe0a3" : "#ff9d86", 3]]) {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+      ctx.moveTo(x - 9, y - 9); ctx.lineTo(x + 9, y + 9); ctx.moveTo(x + 9, y - 9); ctx.lineTo(x - 9, y + 9); ctx.stroke();
+    }
+  }
+  play(result.hit ? "hit" : "miss");
+  outline(zone, item.w, item.h, "#ffe600", 2);
+  if (item.ai) outline(await pixels(item.ai, item.w, item.h), item.w, item.h, "#6fd3ff", 5);
+  $("lines").hidden = false;
+  move($("lines"), [{ opacity: 0 }, { opacity: 1 }], 450);
+  $("verdict").className = result.hit ? "hit" : "miss";
+  $("verdict").textContent = result.exact ? "찾았습니다" : result.hit ? "거의 정확합니다. 정답으로 인정!" : result.skipped ? "여기 있었습니다" : "아쉽네요. 여기 있었습니다";
+  move($("verdict"), [{ transform: "scale(.8)" }, { transform: "scale(1.08)", offset: .55 }, { transform: "scale(1)" }], 320);
+  track();
+  $("key").innerHTML = '<i style="background:var(--mark)"></i>정답' + (item.ai ? '<i style="background:var(--ai)"></i>AI가 찾은 곳' : "");
+  $("tally").textContent = `찾은 물고기 ${game.results.filter(r => r.hit).length}`;
+  $("next").textContent = game.results.length < game.order.length ? "다음 사진" : "결과 보기";
+  $("next").hidden = false; $("next").focus({ preventScroll: true });
+}
+$("next").addEventListener("click", () => game.results.length < game.order.length ? round() : finish());
+
+function finish() {
+  const { player, ms, at, results } = game;
+  saveRecords([...loadRecords(), { player, ms, at, results }]);
+  const hits = results.filter(r => r.hit).length;
+  const luck = results.reduce((s, r) => s + r.chance, 0);
+  $("who").textContent = `${player}님의 결과`;
+  $("score").textContent = `${hits} / ${results.length}`;
+  $("myNumber").textContent = `${hits}장`; $("luckNumber").textContent = `${luck.toFixed(1)}장`;
+  $("myBar").style.width = `${100 * hits / results.length}%`; $("luckBar").style.width = `${100 * luck / results.length}%`;
+  $("summary").textContent = `사진을 ${ms / 1000}초씩 보고 찾은 결과입니다. "아무 데나 찍으면"은 보지 않고 찍었을 때 맞히는 평균입니다.`;
+  $("rows").replaceChildren(...results.map((r, i) => {
+    const tr = document.createElement("tr");
+    for (const t of [i + 1, r.id, r.hit ? "찾음" : r.skipped ? "못 봄" : "놓침", `${(r.took / 1000).toFixed(1)}초`]) {
+      const td = document.createElement("td"); td.textContent = t; tr.append(td);
+    }
+    tr.children[2].className = r.hit ? "hit" : "miss";
+    return tr;
+  }));
+  show("end");
+  quiet(); play("end");
+  for (const id of ["myBar", "luckBar"]) move($(id), [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], 700);
+}
+
+// 시작 화면의 숨은 그림. 물고기 자리만 물결의 방향이 다르다. 게임 문제나 기록과는 관계없다.
+let fish, spotted;
+function hideFish() {
+  spotted = false;
+  fish = { x: .3 + Math.random() * .4, y: .28 + Math.random() * .44, flip: Math.random() < .5 ? -1 : 1 };
+  $("hint").textContent = "이 물결 속에도 한 마리 숨어 있습니다. 찾으면 클릭해 보세요.";
+  drawPattern();
+}
+function inFish(px, py) {
+  const { width, height } = $("pattern").getBoundingClientRect(), size = Math.min(width * .27, height * .34);
+  const x = (px - fish.x * width) / size * fish.flip, y = (py - fish.y * height) / size;
+  const body = (x / .8) ** 2 + (y / .38) ** 2 < 1;
+  const tail = x < -.7 && x > -1.25 + .25 * (1 - Math.min(1, Math.abs(y) / .4)) && Math.abs(y) < .07 + (-.7 - x) * .75;
+  const fin = x > -.4 && x < .2 && y < 0 && y > -.62 + (x + .4) * .4;
+  return body || tail || fin;
+}
+function drawPattern() {
+  const c = $("pattern"), { width, height } = c.getBoundingClientRect(), sharp = devicePixelRatio || 1;
+  if (!width || !height) return;
+  c.width = width * sharp; c.height = height * sharp;
+  const pen = c.getContext("2d"), gap = 11;
+  pen.scale(sharp, sharp); pen.lineWidth = 2.5; pen.lineCap = "round";
+  const tones = ["#2f7f86", "#4b9a9a", "#7db9ae"];
+  for (let row = 0; row * gap < height + gap; row++) for (let col = 0; col * gap < width + gap; col++) {
+    const x = col * gap + (row % 2) * gap / 2, y = row * gap, inside = inFish(x, y);
+    const wave = Math.sin(x / 90 + y / 150) * .45 + Math.sin(y / 70) * .25, turn = wave + (inside ? 1.15 : 0);
+    const dx = Math.cos(turn) * 3.8, dy = Math.sin(turn) * 3.8;
+    pen.strokeStyle = inside && spotted ? "#ffe600" : tones[(col * 7 + row * 5 + col * row) % 3];
+    pen.beginPath(); pen.moveTo(x - dx, y - dy); pen.lineTo(x + dx, y + dy); pen.stroke();
+  }
+}
+$("pattern").addEventListener("click", e => {
+  if (spotted) return;
+  const box = e.target.getBoundingClientRect();
+  spotted = inFish(e.clientX - box.left, e.clientY - box.top);
+  $("hint").textContent = spotted ? "찾았습니다. 이제 진짜 바닷속 사진에서 찾아보세요." : "거기는 아닙니다. 물결의 방향이 다른 곳을 찾아보세요.";
+  if (spotted) { play("hit"); drawPattern(); }
+});
+addEventListener("resize", () => { if (!$("start").hidden) drawPattern(); });
+function home() {
+  const n = loadRecords().length;
+  $("count").textContent = ITEMS.length; $("saved").hidden = !n; $("savedCount").textContent = n;
+  $("name").value = ""; show("start"); quiet(); hideFish();
+}
+$("again").addEventListener("click", home);
+
+function toCsv() {
+  const head = ["player", "played_at", "exposure_ms", "order", "id", "hit", "exact", "skipped", "x", "y", "answer_ms", "shown_ms", "chance"];
+  const safe = v => { v = String(v ?? ""); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v; };
+  const lines = loadRecords().flatMap(g => g.results.map((r, i) =>
+    [g.player, g.at, g.ms, i + 1, r.id, +r.hit, +r.exact, +r.skipped, r.x, r.y, r.took, r.shown, r.chance].map(safe).join(",")));
+  return "\ufeff" + [head.join(","), ...lines].join("\r\n");
+}
+for (const b of document.querySelectorAll("[data-csv]")) b.addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([toCsv()], { type: "text/csv" }));
+  a.download = "hidden_fish_records.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+home();
+</script>
+</body>
+</html>

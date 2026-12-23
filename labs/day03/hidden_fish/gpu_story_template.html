@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU와 그림을 어떻게 썼나 - 숨은 물고기 찾기</title>
+<style>
+/* 색과 글꼴은 게임 화면(art_game_template.html)과 같다.
+   바탕색이 일한 곳을 뜻한다. 청록 = 서버 GPU, 노랑 = PC. 보라는 게임 화면과 같이 찾는 AI를 뜻한다. */
+:root { color-scheme:light; --water:#a5ddd9; --shallow:#dcf4ef; --ink:#33183d; --plum:#7d3f8e; --sand:#f5b83f; --soft:#5b3f66; --line:#8fbfc0; --mid:#17707f; --deep:#14486a; --human:#ff6f4e; --human-edge:#b93d22; --focus:#33183d; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--shallow); color:var(--ink); font:18px/1.6 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif; word-break:keep-all; overflow-wrap:anywhere; }
+h1,h2,h3,p,ul,ol,figure { margin:0; padding:0; }
+ul,ol { list-style:none; }
+a { color:inherit; }
+button { font:inherit; font-weight:700; color:inherit; background:transparent; border:3px solid currentColor; border-radius:999px; padding:8px 22px; cursor:pointer; }
+:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+.wrap { width:min(100% - 64px,1320px); margin-inline:auto; }
+
+/* 첫 화면 */
+#top { min-height:100vh; min-height:100dvh; background:var(--water); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
+#top .say { padding:clamp(24px,6vh,64px) 32px 28px max(32px,calc((100vw - 1320px) / 2)); align-self:center; }
+/* 큰 글자만 획을 같은 색으로 부풀린다 (게임 화면의 .fat과 같음) */
+h2 { font-weight:700; letter-spacing:-.045em; }
+h1, .score b { font-weight:700; -webkit-text-stroke:.03em currentColor; paint-order:stroke fill; stroke-linejoin:round; letter-spacing:-.03em; }
+h1 { font-size:clamp(38px,5.1vw,90px); line-height:1.16; }
+#top .say p { margin-top:22px; max-width:30em; }
+#top .art { position:relative; min-height:300px; }
+#top .art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:0 0 0 110px; }
+#route { grid-column:1 / -1; display:grid; grid-template-columns:1fr 2.3fr 1.15fr 1fr; margin-top:26px; }
+#route > li { padding:14px 28px 20px; }
+#route > li:first-child { padding-left:max(32px,calc((100vw - 1320px) / 2)); }
+#route .gpu { background:var(--mid); color:#fff; --focus:#fff; }
+#route .pc { background:var(--sand); }
+#route .see { background:var(--deep); color:#fff; --focus:#fff; }
+#route .place { font-weight:700; }
+#route .two { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+#route a { display:block; text-decoration:none; font-size:16px; line-height:1.45; }
+#route a b { display:block; font-size:23px; line-height:1.35; letter-spacing:-.04em; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:5px; }
+
+/* 이야기 한 장 */
+.part { padding:38px 0 48px; }
+.part.gpu { background:var(--mid); color:#fff; --focus:#fff; --soft:#e2f3f1; --line:#5fa0aa; }
+.part.pc { background:var(--sand); --soft:#4a2c55; --line:#b98316; }
+.part.see { background:var(--deep); color:#fff; --focus:#fff; --soft:#d5eceb; }
+.part.gpu.next { padding-top:24px; }
+h2 { font-size:clamp(30px,3.7vw,56px); line-height:1.2; text-wrap:balance; }
+h3 { font-size:21px; line-height:1.35; letter-spacing:-.02em; }
+.lead { margin-top:10px; max-width:46em; color:var(--soft); text-wrap:pretty; }
+.note { font-size:15px; line-height:1.55; color:var(--soft); }
+
+/* 재료: 점 하나가 사진 한 쌍 */
+#dots { display:grid; grid-template-columns:minmax(0,2.5fr) minmax(0,1fr) minmax(0,1fr); gap:26px 48px; margin-top:28px; }
+#dots > li:first-child { grid-row:1 / 3; }
+#dots h3 b { font-size:34px; letter-spacing:-.05em; margin-left:6px; font-variant-numeric:tabular-nums; }
+#dots canvas { display:block; margin-top:10px; }
+
+/* 학습 */
+.learn { display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:30px 60px; margin-top:22px; }
+.chart { position:relative; }
+.chart svg { display:block; width:100%; height:auto; overflow:visible; }
+.chart text { font-size:14px; fill:var(--soft); font-variant-numeric:tabular-nums; }
+.chart text.strong { fill:#fff; font-size:16px; font-weight:700; }
+.chart .grid { stroke:var(--line); stroke-width:1; }
+.chart .bar { fill:var(--water); } .chart .bar.on { fill:#fff; }
+.chart h3 + svg { margin-top:4px; } .chart svg + h3 { margin-top:16px; }
+#tip { position:absolute; pointer-events:none; background:#fff; color:var(--ink); border-radius:10px; padding:6px 12px; font-size:15px; line-height:1.45; white-space:nowrap; }
+.score b { display:block; font-size:clamp(76px,8.6vw,124px); line-height:1; }
+.score > * + * { margin-top:12px; }
+.score dl { margin:18px 0 0; border-top:2px solid var(--line); padding-top:12px; }
+.score dl div { display:flex; justify-content:space-between; gap:16px; }
+.score dd { margin:0; font-weight:700; font-size:20px; }
+details { margin-top:18px; }
+summary { cursor:pointer; width:fit-content; text-decoration:underline; text-underline-offset:5px; }
+.scroll { overflow-x:auto; margin-top:10px; }
+table { border-collapse:collapse; font-size:16px; font-variant-numeric:tabular-nums; }
+th,td { padding:5px 22px 5px 0; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+th:first-child { text-align:left; } thead th { font-weight:400; color:var(--soft); }
+
+/* 사진 게임 */
+#shoal { display:flex; flex-wrap:wrap; gap:26px 52px; margin-top:26px; }
+#shoal ul { display:flex; flex-wrap:wrap; gap:8px 12px; margin-top:10px; }
+#shoal svg { display:block; width:66px; height:40px; fill:none; stroke:#fff; stroke-width:2.5; stroke-linejoin:round; }
+#shoal .hit svg { fill:#fff; }
+#shoal .luck svg { fill:none; stroke:var(--sand); stroke-dasharray:5 4; }
+#shoal h3 b { font-size:34px; letter-spacing:-.05em; margin-right:5px; }
+
+/* 바다 그리기 */
+#seas { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin-top:24px; }
+#seas img { display:block; width:100%; border-radius:14px; }
+#seas li { font-size:15px; line-height:1.4; } #seas img { margin-bottom:4px; }
+.under { margin-top:18px; max-width:56em; }
+
+/* 숨기기 */
+.hide { display:grid; grid-template-columns:minmax(0,390px) minmax(0,1fr); gap:30px 64px; margin-top:20px; align-items:start; }
+.zoom { position:relative; aspect-ratio:1; border-radius:14px; overflow:hidden; background:#262626; }
+.zoom img { position:absolute; inset:0; width:100%; height:100%; }
+#stages { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px; }
+#stages button { padding:7px 4px; font-size:16px; }
+[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
+#says { margin-top:8px; min-height:3.2em; font-size:16px; }
+.rules > li + li { margin-top:12px; border-top:2px solid var(--line); padding-top:10px; }
+.rules p { font-size:16px; }
+.pair { display:grid; grid-template-columns:4.6em minmax(0,1fr); gap:3px 10px; align-items:center; margin-top:7px; font-size:15px; line-height:1.3; }
+.pair div { display:flex; align-items:center; gap:10px; }
+.pair i { display:block; flex:none; height:16px; min-width:3px; width:calc((100% - 80px) * var(--v)); background:var(--ink); border-radius:0 8px 8px 0; }
+.pair i.old { background:var(--mid); }
+
+/* 전후 비교 */
+#compare { padding:26px 0 30px; }
+#compare .head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 32px; }
+#compare h2 { font-size:clamp(28px,3vw,44px); }
+#compare .lead { margin-top:2px; }
+#reveal { min-width:13em; background:var(--human); border-color:var(--human); color:var(--ink); box-shadow:0 5px 0 var(--human-edge); }
+#reveal:active { transform:translateY(4px); box-shadow:0 1px 0 var(--human-edge); }
+#picker { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+#picker button { padding:0; border:3px solid transparent; border-radius:12px; line-height:0; background:none; position:relative; }
+#picker img { width:72px; height:46px; object-fit:cover; border-radius:8px; opacity:.62; }
+#picker button[aria-pressed=true] { border-color:#fff; background:none; } #picker button[aria-pressed=true] img { opacity:1; }
+#duo { --w:min(100%,(100vh - 262px) * var(--ratio)); display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+#duo figure { width:var(--w); } #duo figure:first-child { justify-self:end; }
+#duo .frame { position:relative; aspect-ratio:var(--ratio); }
+#duo img { position:absolute; inset:0; width:100%; height:100%; display:block; }
+#duo figcaption { margin-top:6px; font-size:16px; line-height:1.45; }
+#duo figcaption span { color:var(--soft); display:block; font-size:15px; }
+
+#aiSpot { position:absolute; width:20px; height:20px; margin:-10px 0 0 -10px; background:var(--plum); border:3px solid #fff; border-radius:2px; box-shadow:0 0 0 2px #1d1022; transform:rotate(45deg); }
+
+/* 만화 그림을 푼 결과 */
+#versus { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px 48px; margin-top:22px; }
+#versus > div:first-child { grid-column:1 / -1; }
+#versus > div:not(:first-child) ul { max-width:320px; }
+#versus ul { display:flex; flex-wrap:wrap; gap:6px 10px; margin-top:6px; }
+#versus svg { display:block; width:54px; height:33px; fill:none; stroke:var(--plum); stroke-width:2.5; stroke-linejoin:round; }
+#versus .hit svg { fill:var(--plum); }
+#versus h3 b { font-size:34px; letter-spacing:-.05em; margin-left:8px; }
+#cartoon + #limits { padding-top:10px; }
+
+/* 한계 */
+.limits { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:30px 64px; margin-top:26px; }
+.limits p { margin-top:4px; }
+
+@media (max-width:860px) {
+  body { font-size:17px; }
+  .wrap { width:calc(100% - 36px); }
+  #top { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; }
+  #top .say { padding:30px 18px 22px; } h1 { font-size:clamp(36px,11.4vw,76px); }
+  #top .art { min-height:0; aspect-ratio:9 / 7; } #top .art img { border-radius:0; }
+  #route { grid-template-columns:minmax(0,1fr); margin-top:0; } #route > li, #route > li:first-child { padding:14px 18px 18px; }
+  .part { padding:44px 0 48px; }
+  #dots, .learn, .hide, .limits, #versus { grid-template-columns:minmax(0,1fr); } #dots > li:first-child { grid-row:auto; }
+  .hide .left { max-width:430px; }
+  #seas { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #duo { --w:100%; grid-template-columns:minmax(0,1fr); }
+  #reveal { width:100%; }
+  .chart text { font-size:22px; } .chart text.strong { font-size:24px; } .chart .odd { display:none; }
+}
+@media (max-width:440px) { #route .two { grid-template-columns:minmax(0,1fr); gap:12px; } #picker img { width:55px; height:40px; } #picker { gap:4px; } }
+@media (min-width:1500px) and (min-height:850px) { body { font-size:21px; } .note, #seas li, .pair, #duo figcaption span { font-size:18px; } .rules p, #says, table, #duo figcaption { font-size:19px; } h3 { font-size:25px; } }
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="say">
+    <h1>{{title}}</h1>
+    <p>숨은 물고기 찾기 게임을 만들면서 서버 GPU를 두 번 썼습니다. 한 번은 물고기 찾는 AI를 가르칠 때, 한 번은 바닷속 그림을 그릴 때입니다.</p>
+    <p>{{legend}}</p>
+  </div>
+  <div class="art"><img src="{{hero}}" alt="서버 GPU에서 AI가 그린 만화풍 산호 바다. 물고기는 아직 없다."></div>
+  <ol id="route">
+    <li><p class="place">재료</p><a href="#data"><b>사진과 정답</b>{{total}}쌍</a></li>
+    <li class="gpu"><p class="place">서버 GPU에서 한 일</p><div class="two">
+      <a href="#learn"><b>찾는 AI 가르치기</b>{{epochs}}번 반복, 약 {{minutes}}분</a>
+      <a href="#paint"><b>바다 그리기</b>{{seas}}장, 한 장 약 {{sea_seconds}}초</a></div></li>
+    <li class="{{new_class}}"><p class="place">{{hide_nav}}</p><a href="#hide"><b>물고기 숨기기</b>산호 뒤로, 배경색으로, 작게</a></li>
+    <li class="see"><p class="place">결과</p><a href="#compare"><b>전후 비교</b>{{pairs}}장 나란히 보기</a></li>
+  </ol>
+</header>
+
+<main>
+<section class="part" id="data"><div class="wrap">
+  <h2>재료는 수중 사진과 정답 그림 {{total}}쌍</h2>
+  <p class="lead">SUIM이라는 공개 연구 자료입니다. 정답 그림은 사진의 픽셀마다 물고기, 산호, 바위 같은 이름표를 색으로 칠한 것입니다. 수업 사진은 공개할 수 없어서, 사진 한 쌍을 점 하나로 나타냈습니다.</p>
+  <ul id="dots"></ul>
+</div></section>
+
+<section class="part gpu" id="learn"><div class="wrap">
+  <h2>서버 GPU 한 장으로 물고기 찾는 AI를 가르쳤다</h2>
+  <p class="lead">{{find_model}}라는 AI에게 사진 {{train}}장을 {{epochs}}번 반복해서 보여 줬습니다. 한 번 다 보는 것을 1에폭이라고 합니다. 서버에는 {{server_gpu}}가 {{server_count}}장 있고, 그중 한 장만 썼습니다.</p>
+  <div class="learn">
+    <div class="chart" id="chart"></div>
+    <div class="score">
+      <h3>처음 보는 장면 {{clean}}장의 시험 점수</h3>
+      <b>{{iou_clean}}</b>
+      <p>점수는 IoU입니다. AI가 칠한 곳과 정답이 겹친 정도로, 0이면 전혀 안 겹치고 1이면 똑같습니다.</p>
+      <dl>
+        <div><dt>닮은 장면까지 넣은 {{tests}}장</dt><dd>{{iou_all}}</dd></div>
+      </dl>
+      <p class="note">시험 사진 {{similar}}장은 학습이나 검증 사진과 닮아서 점수가 높게 나올 수 있습니다. 그래서 이 {{similar}}장을 뺀 {{iou_clean}}를 대표 점수로 씁니다.</p>
+    </div>
+  </div>
+  <details><summary>에폭별 숫자 보기</summary><div class="scroll"><table id="logTable"></table></div></details>
+</div></section>
+
+<section class="part gpu next" id="photos"><div class="wrap">
+  <h2>사진 게임에서는 {{photos}}장 중 {{right}}장을 맞혔다</h2>
+  <p class="lead">AI도 사람처럼 사진마다 한 곳만 누르게 했습니다. 그런데 {{right}}장 중 {{luck}}장은 AI의 확신이 낮고 칠한 곳도 정답과 겹치지 않았습니다. 실력보다 운에 가깝습니다.</p>
+  <div id="shoal"></div>
+  <p class="note under">게임 사진 {{game}}장 중 {{unfair}}장은 정답에 표시되지 않은 물고기가 더 보여서 채점에서 뺐습니다. 정답 물고기에서 화면 너비의 3% 안쪽을 누르면 맞힌 것으로 봅니다.</p>
+  <details><summary>사진별 숫자 보기</summary><div class="scroll"><table id="photoTable"></table></div></details>
+</div></section>
+
+<section class="part gpu" id="paint" style="border-top:2px solid var(--line)"><div class="wrap">
+  <h2>서버 GPU로 만화풍 바다 {{seas}}장을 그렸다</h2>
+  <p class="lead">정답 그림에서 산호와 바위의 자리만 가져와 색 덩어리로 밑그림을 만들었습니다. 그 위에 그림 AI인 {{draw_model}}이 산호와 바위를 그렸습니다. 수업 사진은 쓰지 않았습니다.</p>
+  <ul id="seas"></ul>
+  <p class="note under">시간은 바다를 그리고 첫 시험용 물고기까지 그린 시간입니다. 한 장에 {{sea_min}}~{{sea_max}}초, 평균 약 {{sea_seconds}}초였습니다. 그림 크기는 {{width}}×{{height}}이고 {{steps}}단계로 그리도록 정했습니다. 여기 보이는 그림은 물고기를 넣기 전입니다.</p>
+</div></section>
+
+<section class="part {{new_class}}" id="hide"><div class="wrap">
+  <h2>{{hide_title}}</h2>
+  <p class="lead">{{hide_where}}</p>
+  <div class="hide">
+    <div class="left">
+      <div class="zoom" id="zoom"></div>
+      <div id="stages"></div>
+      <p id="says" aria-live="polite"></p>
+    </div>
+    <ol class="rules">
+      <li><h3>산호 뒤에 가리기</h3><p>색으로 산호를 찾아 몸의 일부를 그 뒤에 숨깁니다. 눈은 가리지 않습니다.</p>
+        <div class="pair" data-pair="{{covered_old}},{{covered}},%"></div><p class="note">몸이 가려진 비율</p></li>
+      <li><h3>배경색 맞추기</h3><p>몸 색을 바로 뒤 배경에서 가져옵니다.</p>
+        <div class="pair" data-pair="{{color_old}},{{color_new}},"></div><p class="note">물고기 자리의 색이 원래 바다와 다른 정도. 0이면 같은 색, 255가 가장 큰 차이</p></li>
+      <li><h3>크기 줄이기</h3><p>어려운 문제일수록 작게 그립니다.</p>
+        <div class="pair" data-pair="{{size_old}},{{size_new}},%"></div><p class="note">가려지지 않고 보이는 부분이 그림에서 차지하는 넓이</p></li>
+      <li class="note">세 값 모두 그림 {{pairs}}장의 평균입니다. 첫 시험의 물고기는 서버 GPU에서 AI가 그렸습니다.</li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="part see" id="compare"><div class="wrap">
+  <div class="head"><div><h2>{{compare_title}}</h2><p class="lead">{{compare_lead}} 먼저 눈으로 찾아보세요.</p></div>
+    <button type="button" id="reveal"></button></div>
+  <div id="picker"></div>
+  <div id="duo">
+    <figure><div class="frame"><img id="oldImage" alt="첫 시험 그림"><img id="oldLine" alt="물고기 위치 표시" hidden></div><figcaption><b id="oldCap"></b><span id="oldNote"></span></figcaption></figure>
+    <figure><div class="frame"><img id="newImage" alt="새 그림"><img id="newLine" alt="물고기 위치 표시" hidden><i id="aiSpot" role="img" aria-label="AI가 누른 곳" hidden></i></div><figcaption><b id="newCap"></b><span id="newNote"></span></figcaption></figure>
+  </div>
+</div></section>
+
+<section class="part" id="cartoon" {{solved_hidden}}><div class="wrap">
+  <h2>찾는 AI는 만화 그림 {{cartoon}}장 중 {{cartoon_right}}장을 맞혔다</h2>
+  <p class="lead">이 AI는 실제 수중 사진으로만 배웠고, 만화 그림은 처음 봤습니다. 사진 게임과 똑같이 한 장에 한 곳만 누르게 했습니다. {{same_spot}}</p>
+  <div id="versus"></div>
+  <p class="note under">이 풀이는 서버가 아니라 제 PC의 GPU로 했습니다. 색이 찬 물고기는 맞힌 것, 빈 물고기는 놓친 것입니다. AI가 누른 곳은 위의 전후 비교에서 ‘물고기 위치 보기’를 누르면 새 그림에 보라색 네모로 나옵니다.</p>
+</div></section>
+
+<section class="part" id="limits"><div class="wrap">
+  <h2>이 결과로 말할 수 없는 것</h2>
+  <ul class="limits">
+    <li><h3>걸린 시간은 GPU의 순수한 성능이 아닙니다</h3><p>서버 GPU는 여럿이 함께 씁니다. 다른 사람의 작업에 따라 시간이 달라질 수 있습니다.</p></li>
+    <li><h3>PC보다 몇 배 빠른지는 모릅니다</h3><p>제 PC({{pc_gpu}})에서는 같은 학습과 그림 작업의 시간을 재지 않았습니다.</p></li>
+    <li><h3>{{solved_title}}</h3><p>{{solved}}</p></li>
+    <li><h3>더 어려워졌는지는 사람이 풀어 봐야 압니다</h3><p>물고기가 작아지고 배경과 비슷해진 것은 쟀습니다. 사람이 실제로 더 못 찾는지는 이 화면에서 확인하지 않았습니다.</p></li>
+  </ul>
+</div></section>
+</main>
+
+<script>
+const DATA = /*DATA*/{};
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const NS = "http://www.w3.org/2000/svg";
+const mark = (parent, tag, at, text) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text !== undefined) e.textContent = text; parent.append(e); return e; };
+
+// 재료: 점 하나가 사진 한 쌍. 모든 묶음의 점 크기가 같다.
+function dots() {
+  $("dots").replaceChildren();
+  const list = DATA.dots.map(([name, n, what]) => {
+    const canvas = el("canvas");
+    canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", `${name} ${n}쌍`);
+    $("dots").append(el("li", {}, el("h3", {}, name, el("b", { textContent: n.toLocaleString("ko") })), el("p", { className: "note", textContent: what }), canvas));
+    return [canvas, n];
+  });
+  const step = 11, scale = devicePixelRatio || 1;
+  for (const [canvas, n] of list) {
+    const cols = Math.min(n, Math.floor(canvas.parentElement.clientWidth / step)), rows = Math.ceil(n / cols);
+    canvas.width = cols * step * scale; canvas.height = rows * step * scale;
+    canvas.style.width = cols * step + "px"; canvas.style.height = rows * step + "px";
+    const c = canvas.getContext("2d");
+    c.scale(scale, scale); c.fillStyle = "#33183d";
+    for (let i = 0; i < n; i++) { c.beginPath(); c.arc(i % cols * step + 4.5, Math.floor(i / cols) * step + 4.5, 4, 0, 7); c.fill(); }
+  }
+}
+dots();
+let lastWidth = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== lastWidth) { lastWidth = innerWidth; dots(); } });
+
+// 학습 그래프 두 개가 같은 에폭 축을 쓴다.
+{
+  const box = $("chart"), log = DATA.log, W = 760, L = 44, R = 12, slot = (W - L - R) / log.length;
+  const x = i => L + slot * (i + .5), guides = [], bars = [];
+  const best = log.findIndex(r => r.epoch === DATA.best);
+  const plot = (title, H, top, ticks, digits, label) => {
+    box.append(el("h3", { textContent: title }));
+    const svg = mark(box, "svg", { viewBox: `0 0 ${W} ${H + 26}`, role: "img", "aria-label": label });
+    const y = v => H - v / top * (H - 14);
+    for (const t of ticks) { mark(svg, "line", { class: "grid", x1: L, x2: W - R, y1: y(t), y2: y(t) }); mark(svg, "text", { x: L - 8, y: y(t) + 5, "text-anchor": "end" }, t.toFixed(digits)); }
+    log.forEach((r, i) => { if (r.epoch === 1 || r.epoch % 5 === 0) mark(svg, "text", { x: x(i), y: H + 20, "text-anchor": "middle" }, r.epoch); });
+    guides.push(mark(svg, "line", { y1: 8, y2: H, stroke: "#fff", "stroke-width": 1, visibility: "hidden" }));
+    return [svg, y];
+  };
+  const [a, ya] = plot("검증 점수 (IoU)", 190, .8, [0, .2, .4, .6, .8], 1, `에폭별 검증 점수. ${DATA.best}에폭이 가장 높다.`);
+  mark(a, "polyline", { points: log.map((r, i) => `${x(i)},${ya(r.iou)}`).join(" "), fill: "none", stroke: "#fff", "stroke-width": 2.5, "stroke-linejoin": "round" });
+  mark(a, "circle", { cx: x(best), cy: ya(log[best].iou), r: 7, fill: "#f5b83f", stroke: "#17707f", "stroke-width": 2 });
+  mark(a, "text", { class: "strong", x: x(best), y: ya(log[best].iou) + 34, "text-anchor": "middle" }, `${DATA.best}에폭 ${log[best].iou.toFixed(3)}, 이때의 AI를 사용`);
+  const top = Math.max(120, ...log.map(r => r.seconds));
+  const [b, yb] = plot("한 에폭에 걸린 시간 (초)", 118, top, [0, 40, 80, 120], 0, "에폭별로 걸린 시간");
+  log.forEach((r, i) => bars.push(mark(b, "path", { class: "bar", d: `M${x(i) - 11} ${yb(0)}V${yb(r.seconds) + 4}q0-4 4-4h14q4 0 4 4V${yb(0)}Z` })));
+  mark(b, "text", { class: "strong", x: x(0) + 18, y: yb(log[0].seconds) + 14 }, `${Math.round(log[0].seconds)}초`);
+  box.append(el("p", { className: "note", textContent: "가로축은 에폭입니다. 학습 기록에 적힌 시간을 합치면 약 {{minutes}}분입니다. 첫 에폭만 {{first_seconds}}초였고 나머지는 {{low_seconds}}~{{high_seconds}}초였습니다. 첫 에폭이 길었던 까닭은 따로 재지 않았습니다." }));
+  const tip = el("div", { id: "tip", hidden: true });
+  box.append(tip);
+  const hide = () => { tip.hidden = true; guides.forEach(g => g.setAttribute("visibility", "hidden")); bars.forEach(p => p.classList.remove("on")); };
+  for (const svg of [a, b]) {
+    svg.addEventListener("pointermove", e => {
+      const r = svg.getBoundingClientRect(), i = Math.floor(((e.clientX - r.left) * W / r.width - L) / slot);
+      if (!log[i]) return hide();
+      guides.forEach(g => { g.setAttribute("x1", x(i)); g.setAttribute("x2", x(i)); g.setAttribute("visibility", "visible"); });
+      bars.forEach((p, k) => p.classList.toggle("on", k === i));
+      tip.hidden = false;
+      tip.textContent = `${log[i].epoch}에폭, 점수 ${log[i].iou.toFixed(3)}, ${log[i].seconds.toFixed(1)}초`;
+      const w = box.getBoundingClientRect();
+      tip.style.left = Math.max(0, Math.min(e.clientX - w.left + 14, w.width - tip.offsetWidth)) + "px";
+      tip.style.top = e.clientY - w.top - 46 + "px";
+    });
+    svg.addEventListener("pointerleave", hide);
+  }
+}
+function table(id, head, rows) {
+  $(id).append(el("thead", {}, el("tr", {}, ...head.map(t => el("th", { textContent: t })))),
+    el("tbody", {}, ...rows.map(r => el("tr", {}, ...r.map((t, i) => el(i ? "td" : "th", { textContent: t }))))));
+}
+table("logTable", ["에폭", "검증 점수", "걸린 시간(초)"], DATA.log.map(r => [r.epoch, r.iou.toFixed(4), r.seconds.toFixed(1)]));
+
+// 사진 게임
+const drawFish = box => mark(mark(box, "svg", { viewBox: "0 0 66 40", "aria-hidden": "true" }), "path", { d: "M3 20C14 4 37 3 49 17L62 6C59 14 59 26 62 34L49 23C37 37 14 36 3 20Z" });
+const KINDS = { hit: "제대로 맞힘", luck: "맞혔지만 운에 가까움", miss: "놓침" };
+for (const kind in KINDS) {
+  const mine = DATA.photos.filter(p => p.kind === kind), list = el("ul");
+  for (const p of mine) {
+    const li = el("li", { title: `${p.id}\n확신 ${p.sure.toFixed(2)}, 겹친 정도 ${p.iou.toFixed(2)}` });
+    drawFish(li);
+    list.append(li);
+  }
+  $("shoal").append(el("div", { className: kind }, el("h3", {}, el("b", { textContent: mine.length }), KINDS[kind]), list));
+}
+table("photoTable", ["사진", "결과", "AI의 확신", "겹친 정도(IoU)"], DATA.photos.map(p => [p.id, KINDS[p.kind], p.sure.toFixed(4), p.iou.toFixed(4)]));
+
+// 사진과 만화의 결과
+for (const [name, hits] of [["실제 사진 게임", DATA.photos.map(p => p.kind !== "miss")], ...DATA.cartoons.map(([name, right, all]) => [name, Array.from({ length: all }, (_, i) => i < right)])]) {
+  const list = el("ul");
+  for (const hit of [...hits].sort((a, b) => b - a)) { const li = el("li", { className: hit ? "hit" : "" }); drawFish(li); list.append(li); }
+  $("versus").append(el("div", {}, el("h3", {}, name, el("b", { textContent: `${hits.length}장 중 ${hits.filter(Boolean).length}장` })), list));
+}
+
+// 바다
+for (const s of DATA.seas) $("seas").append(el("li", {}, el("img", { src: s.image, alt: `AI가 그린 바다 ${s.number}번` }), `${s.number}번, ${s.seconds.toFixed(1)}초`));
+
+// 숨기는 과정: 누르기 전에는 물고기 없는 바다만 보인다.
+{
+  const D = DATA.demo, STAGES = [
+    ["바다", [D.sea], "GPU가 그린 바다의 일부를 크게 본 것입니다. 아직 물고기가 없습니다."],
+    ["자리", [D.sea, D.whole], "산호가 앞을 가려 주는 복잡한 자리를 코드가 골랐습니다. 노란 선이 물고기의 온몸입니다."],
+    ["가리기", [D.sea, D.hidden], "빗금 친 부분은 산호 뒤로 들어갑니다. 노란 선 안쪽만 보이게 됩니다."],
+    ["완성", [D.puzzle], "배경색을 입힌 물고기를 노란 선 안쪽에만 넣었습니다."]];
+  const show = i => {
+    $("zoom").replaceChildren(...STAGES[i][1].map((src, k) => el("img", { src, alt: k ? "" : `숨기는 과정: ${STAGES[i][0]}` })));
+    $("says").textContent = STAGES[i][2];
+    [...$("stages").children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  };
+  STAGES.forEach(([name], i) => $("stages").append(el("button", { type: "button", textContent: name, onclick: () => show(i) })));
+  show(0);
+}
+for (const box of document.querySelectorAll("[data-pair]")) {
+  const [a, b, unit] = box.dataset.pair.split(","), top = Math.max(a, b) || 1;
+  for (const [name, v, kind] of [["첫 시험", a, "old"], ["새 그림", b, "new"]]) {
+    const bar = el("i", { className: kind }); bar.style.setProperty("--v", v / top);
+    box.append(el("span", { textContent: name }), el("div", {}, bar, el("b", { textContent: v + unit })));
+  }
+}
+
+// 전후 비교: 그림을 바꾸면 위치 표시는 다시 숨긴다.
+{
+  let open = false, spot = null;
+  const reveal = on => { open = on; $("oldLine").hidden = $("newLine").hidden = !on; $("aiSpot").hidden = !on || !spot; $("reveal").textContent = on ? "물고기 위치 숨기기" : "물고기 위치 보기"; };
+  const show = i => {
+    const p = DATA.pairs[i];
+    spot = p.ai && p.ai.spot;
+    if (spot) { $("aiSpot").style.left = spot[0] + "%"; $("aiSpot").style.top = spot[1] + "%"; }
+    reveal(false);
+    $("duo").style.setProperty("--ratio", p.ratio);
+    for (const [key, name, by] of [["old", "첫 시험", "서버 GPU에서 AI가 그린 물고기"], ["new", "새 그림", "{{new_by}}"]]) {
+      const v = p[key];
+      $(key + "Image").src = v.image; $(key + "Line").src = v.line;
+      $(key + "Cap").textContent = `${name} ${p.number}번, 난이도 ${v.level}${key === "new" && p.ai ? `, 찾는 AI는 ${p.ai.hit ? "맞힘" : "놓침"}` : ""}`;
+      $(key + "Note").textContent = `${by}. 보이는 넓이 ${v.size.toFixed(2)}%, 색 차이 ${v.color.toFixed(0)}, 가린 비율 ${v.covered}%`;
+    }
+    [...$("picker").children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  };
+  DATA.pairs.forEach((p, i) => {
+    const thumb = DATA.seas.find(s => s.number === p.number);
+    $("picker").append(el("button", { type: "button", onclick: () => show(i) }, el("img", { src: thumb.image, alt: `${p.number}번 그림` })));
+  });
+  $("reveal").onclick = () => reveal(!open);
+  show(0);
+}
+</script>
+</body>
+</html>

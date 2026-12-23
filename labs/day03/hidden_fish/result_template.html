@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사람과 AI가 놓친 물고기</title>
+<style>
+/* 색, 굵은 제목, 버튼, 산호 그림은 게임 화면(art_game_template.html)과 함께 쓴다. 사람은 산호색, AI는 보라색. */
+:root { color-scheme:light; --water:#a5ddd9; --shallow:#dcf4ef; --mid:#17707f; --deep:#14486a; --ink:#33183d; --soft:#5b3f66;
+  --human:#ff6f4e; --human-edge:#b93d22; --ai:#7d3f8e; --both:#5e1a4a; --sand:#f5b83f; --rose:#f59ab5; --kelp:#4b9a62; --line:#8fbfc0; --focus:var(--ink); }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html { scroll-padding-top:60px; }
+html:has(dialog[open]) { overflow:hidden; }
+body { margin:0; background:var(--shallow); color:var(--ink); font:17px/1.6 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif; word-break:keep-all; overflow-wrap:anywhere; }
+h1,h2,h3,p,ul,dl,dd { margin:0; padding:0; }
+h1, h2, .names b, .levels h3, .sum b { font-weight:700; letter-spacing:-.03em; }
+/* 34px 이상의 큰 글자만 부풀린다. 획을 두르면 이 화면에서는 가는 틈이 보여, 같은 글자를 조금씩 어긋나게 겹친다. */
+h1, section > h2, .side h2, .zone h2 b, #floor h2 b { text-shadow:.018em 0, -.018em 0, 0 .014em, 0 -.014em; }
+button { font:inherit; color:inherit; cursor:pointer; }
+:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+.wrap { width:min(100% - 64px,1320px); margin-inline:auto; }
+.fake { position:sticky; top:0; z-index:5; background:#ffe600; color:#1b1b00; font-size:20px; line-height:1.4; font-weight:700; text-align:center; padding:8px 16px; }
+
+/* 바다: 겹친 두 웅덩이와 바닥 */
+#sea { display:flex; flex-direction:column; min-height:calc(100vh - var(--bar,0px)); min-height:calc(100dvh - var(--bar,0px)); background:var(--water); overflow:hidden; }
+h1 { padding-top:clamp(14px,2.6vh,40px); font-size:clamp(40px,min(calc(123cqw / var(--len,18)),8cqw),136px); line-height:1.1; letter-spacing:-.05em; text-wrap:balance; }
+.head { container-type:inline-size; }
+.names { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:28px; align-items:end; margin:4px 0 8px; }
+.names p { line-height:1.4; }
+.names b { font-size:30px; line-height:1.2; letter-spacing:-.04em; }
+.names .sure { font-size:15px; line-height:1.5; color:var(--soft); text-align:center; text-wrap:balance; padding-bottom:4px; }
+.pools { position:relative; flex:1; display:grid; grid-template-columns:var(--cols); min-height:340px; isolation:isolate; }
+.pool { grid-row:1; border-radius:120px; z-index:-1; }
+.pool.human { grid-column:1 / 3; background:var(--human); }
+.pool.ai { grid-column:2 / 4; background:var(--ai); }
+.pool.mix { grid-column:2; background:var(--both); }
+.zone { grid-row:1; padding:14px 22px 40px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+.zone.human { grid-column:1; } .zone.both { grid-column:2; color:#fff; --focus:#fff; } .zone.ai { grid-column:3; color:#fff; --focus:#fff; }
+.zone h2, #floor h2 { font-size:28px; line-height:1.2; letter-spacing:-.04em; white-space:nowrap; }
+.zone h2 b, #floor h2 b { font-size:58px; line-height:1; letter-spacing:-.05em; margin-left:10px; vertical-align:-5px; }
+.zone.both h2 { font-size:21px; } .zone.both h2 b { font-size:42px; }
+.fish { flex:1; width:100%; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:10px 16px; }
+/* 둥근 그림. 크기(--d)는 자리에 맞춰 스크립트가 정한다. */
+.port { --d:76px; --label:84px; width:max(var(--d),var(--label)); white-space:nowrap; padding:0; border:0; background:none; font-size:14px; line-height:1.35; text-align:center; }
+.lens { position:relative; display:block; width:var(--d); height:var(--d); margin:0 auto 5px; border-radius:50%; overflow:hidden; border:5px solid #fff; transition:transform .16s; }
+.lens img, .lens svg { position:absolute; inset:0; display:block; width:100%; height:100%; }
+.lens svg { fill:none; }
+.lens path { vector-effect:non-scaling-stroke; stroke-linecap:square; }
+.lens .case { stroke-width:3.2; } .lens .line { stroke-width:1.5; }
+.zone:not(.both) .lens .case { stroke-width:5; } .zone:not(.both) .lens .line { stroke-width:2.5; }
+.port:hover .lens { transform:scale(1.05); }
+.port b { font-size:15px; }
+.zone.both { padding-inline:12px; }
+/* 못 찾은 물고기는 게임처럼 흑백에 점선. 노란 윤곽은 색을 남긴다. */
+#floor .lens { border:3px dashed #fff; } #floor .lens img { filter:grayscale(1); }
+.zone:not(.both) .port { --label:112px; font-size:16px; } .zone:not(.both) .port b { font-size:19px; }
+.none { opacity:.85; } .zone .none { margin-block:auto; }
+.waiting { grid-column:2 / 4; grid-row:1; border:3px dashed var(--ai); border-radius:110px; margin-left:20px; display:grid; place-content:center; justify-items:center; text-align:center; padding:30px 48px; gap:8px; }
+.waiting h2 { font-size:28px; }
+.waiting p { max-width:28em; }
+#floor { position:relative; margin-top:-30px; z-index:1; color:#fff; --focus:#fff; pointer-events:none; }
+#floor > .wave { position:relative; display:block; width:100%; height:64px; margin-bottom:-2px; }
+#reef { position:absolute; right:0; bottom:0; width:min(46vw,860px); height:auto; }
+#floor > .bed { position:relative; background:var(--ink); }
+#floor .wrap { position:relative; display:flex; align-items:center; gap:14px 34px; padding-bottom:16px; pointer-events:auto; }
+#floor h2 { flex:none; }
+#floor .fish { width:auto; justify-content:flex-start; flex:0 1 auto; }
+#floor .port { --d:88px; display:flex; align-items:center; gap:10px; width:auto; text-align:left; }
+#floor .lens { margin:0; }
+
+.shore { display:block; width:100%; height:26px; margin-top:-1px; }
+
+/* 읽는 데 필요한 조건 */
+.know { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px 44px; padding:36px 0 0; font-size:16px; }
+.know p, .know li { color:var(--soft); }
+.know h3 { font-size:18px; line-height:1.4; margin-bottom:4px; }
+.know .check { grid-column:1 / -1; }
+.know .check li { margin-left:1.1em; }
+#lone { margin-top:28px; } #lone .fish { justify-content:flex-start; margin-top:12px; } #lone .port { --d:96px; }
+
+section { padding-top:76px; }
+section > h2 { font-size:clamp(30px,3.7vw,54px); line-height:1.18; letter-spacing:-.04em; text-wrap:balance; }
+section > .lead { margin-top:8px; max-width:44em; color:var(--soft); }
+
+/* 난이도: 한 줄에 정답률과 시간을 나란히 */
+.levels { display:grid; grid-template-columns:150px minmax(0,1.5fr) minmax(0,1fr); column-gap:40px; margin-top:26px; }
+.levels > * { border-bottom:2px solid var(--line); padding:18px 0; display:flex; flex-direction:column; justify-content:center; gap:4px; }
+.levels > .top { padding:0 0 10px; justify-content:flex-end; font-weight:700; }
+.levels .top span { font-weight:400; color:var(--soft); font-size:15px; }
+.levels > h3 { font-size:30px; line-height:1.2; padding-left:20px; border:0; background:var(--mid); color:#fff; }
+.levels > h3:nth-of-type(1) { border-radius:28px 28px 0 0; } .levels > h3:last-of-type { border-radius:0 0 28px 28px; }
+.levels > h3[data-level=normal] { background:var(--deep); } .levels > h3[data-level=hard] { background:var(--ink); }
+.bar { display:grid; grid-template-columns:3em minmax(0,1fr); align-items:center; min-height:28px; font-size:15px; }
+.bar.alone { grid-template-columns:minmax(0,1fr); }
+.bar > div { display:flex; align-items:center; gap:10px; padding-right:74px; }
+.bar i { flex:none; display:block; height:22px; min-width:2px; border-radius:0 11px 11px 0; background:var(--human); }
+.bar.ai i { background:var(--ai); }
+.bar b { font-size:20px; line-height:1; white-space:nowrap; margin-right:-74px; }
+.bar:hover i { filter:brightness(1.1); }
+details { margin-top:16px; }
+summary { cursor:pointer; width:fit-content; text-decoration:underline; text-underline-offset:5px; }
+.scroll { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+th,td { padding:9px 12px; text-align:right; border-bottom:2px solid var(--line); white-space:nowrap; }
+th:first-child { text-align:left; padding-left:0; }
+thead th { font-size:15px; font-weight:400; color:var(--soft); vertical-align:bottom; }
+
+/* 참가자 */
+#people { margin-top:20px; }
+#people thead tr:first-child th { border-bottom:0; }
+#people .mark { text-align:center; padding-inline:4px; }
+#people .gap { padding-left:22px; }
+#people tbody th { font-size:18px; }
+#people .sum { font-size:24px; font-weight:700; letter-spacing:-.03em; }
+#people .sum small { font-size:15px; font-weight:400; letter-spacing:0; color:var(--soft); }
+.mini { padding:0; border:0; background:none; font-size:14px; line-height:1.3; }
+.mini img { display:block; width:46px; height:46px; border-radius:50%; margin:0 auto 3px; }
+.ok, .no { display:inline-block; width:36px; height:24px; vertical-align:middle; }
+.ok svg, .no svg { display:block; width:100%; height:100%; overflow:visible; fill:none; stroke:var(--soft); stroke-width:1.6; stroke-dasharray:3.5 2.5; }
+.ok svg { fill:var(--human); stroke:none; } .airow .ok svg, .key .aifish svg { fill:var(--ai); }
+.key { display:flex; flex-wrap:wrap; gap:6px 22px; margin-top:14px; font-size:15px; color:var(--soft); }
+.key .ok, .key .no { width:27px; height:18px; vertical-align:-4px; margin-right:7px; }
+footer { height:72px; }
+
+#tip { position:fixed; inset:auto; margin:0; border:0; pointer-events:none; background:var(--ink); color:#fff; font-size:15px; line-height:1.45; padding:7px 12px; border-radius:10px; max-width:270px; white-space:pre-line; }
+
+/* 크게 보기: 게임의 문제 화면처럼 그림이 창을 채우고, 어려울수록 바탕이 깊어진다 */
+dialog { width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:0; background:var(--mid); color:#fff; --soft:#d5eceb; --focus:#fff; overflow:auto; }
+dialog[data-level=normal] { background:var(--deep); } dialog[data-level=hard] { background:var(--ink); }
+dialog[open] { display:flex; flex-direction:column; }
+.big { flex:1; min-height:0; display:grid; grid-template-columns:minmax(280px,1fr) auto; }
+#stage { position:relative; align-self:center; width:min(100vw - 300px,(100dvh - var(--off)) * var(--ratio)); aspect-ratio:var(--ratio); }
+#stage > img, #stage > svg { position:absolute; inset:0; display:block; width:100%; height:100%; }
+#stage > svg { fill:none; pointer-events:none; }
+#stage path { vector-effect:non-scaling-stroke; stroke-linecap:square; }
+.case { stroke:#1b1b00; stroke-width:7; } .line { stroke:#ffe600; stroke-width:3.5; } .hid { stroke:#fff; stroke-width:1.5; }
+.pin { position:absolute; width:32px; height:32px; margin:-16px 0 0 -16px; display:grid; place-items:center; }
+.pin i, .dot { display:block; flex:none; width:20px; height:20px; border-radius:50%; background:var(--human); border:3px solid #fff; box-shadow:0 0 0 2px #1d1022; }
+.pin.miss i { background:#fff; border:5px solid var(--human); }
+.pin.ai { z-index:1; }
+.pin.ai i, .dot.ai { border-radius:2px; transform:rotate(45deg) scale(.92); background:var(--ai); }
+.pin.ai.miss i { background:#fff; border:5px solid var(--ai); }
+.dot { width:15px; height:15px; border-width:2px; box-shadow:none; }
+.dot.answer { height:5px; border:0; border-radius:0; background:#ffe600; }
+.side { min-height:0; display:flex; flex-direction:column; gap:14px; padding:24px; }
+.side h2 { font-size:44px; line-height:1.1; letter-spacing:-.05em; }
+#vCell { font-size:19px; font-weight:700; line-height:1.4; margin-top:6px; }
+.side fieldset { border:0; margin:0; padding:0; display:grid; gap:5px; font-size:16px; }
+.side label { display:flex; align-items:center; gap:10px; cursor:pointer; }
+.side input { width:18px; height:18px; margin:0; accent-color:#fff; }
+.side .small { font-size:14px; line-height:1.5; color:var(--soft); }
+.list { list-style:none; flex:1 1 90px; min-height:90px; overflow:auto; font-size:15px; }
+.list li { display:flex; justify-content:space-between; gap:12px; padding:4px 0; }
+.list li span:last-child { color:var(--soft); text-align:right; }
+.turn { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.turn button { font-weight:700; background:none; border:3px solid #fff; border-radius:999px; padding:8px 10px; }
+.turn #next { background:var(--human); border-color:var(--human); color:var(--ink); box-shadow:0 5px 0 var(--human-edge); }
+.turn #next:active { transform:translateY(4px); box-shadow:0 1px 0 var(--human-edge); }
+.turn #close { grid-column:1 / -1; border:0; padding:4px; margin-top:4px; font-weight:400; text-decoration:underline; text-underline-offset:4px; }
+
+@media (prefers-reduced-motion:reduce) { .port img { transition:none; } }
+
+/* 발표장의 큰 화면 */
+@media (min-width:1500px) and (min-height:850px) {
+  body { font-size:20px; }
+  .wrap { width:min(100% - 120px,1680px); }
+  .names b, .zone:not(.both) h2, #floor h2 { text-shadow:.018em 0, -.018em 0, 0 .014em, 0 -.014em; }
+  .names b { font-size:44px; } .names .sure { font-size:19px; }
+  .zone { padding:24px 30px 54px; }
+  .zone h2, #floor h2 { font-size:42px; } .zone h2 b, #floor h2 b { font-size:88px; }
+  .zone.both h2 { font-size:30px; } .zone.both h2 b { font-size:62px; }
+  .port { --label:116px; } .port, .port b { font-size:20px; } .zone:not(.both) .port { --label:160px; font-size:22px; } .zone:not(.both) .port b { font-size:27px; }
+  #floor .port { --d:124px; }
+  .know { font-size:19px; } .know h3 { font-size:22px; }
+  .levels { grid-template-columns:180px minmax(0,1.5fr) minmax(0,1fr); }
+  .bar { font-size:18px; min-height:32px; } .bar i { height:24px; border-radius:0 12px 12px 0; } .bar b { font-size:24px; }
+}
+
+@media (max-width:960px) {
+  .wrap { width:min(100% - 36px,700px); }
+  h1 { font-size:clamp(38px,10.4vw,80px); }
+  .names { grid-template-columns:1fr; gap:4px; margin:14px 0; }
+  .names .sure { text-align:left; order:3; }
+  .names b { font-size:25px; }
+  .names .who::before { content:""; display:inline-block; width:18px; height:18px; border-radius:50%; background:var(--human); margin-right:8px; vertical-align:-1px; }
+  .names .who.ai::before { background:var(--ai); }
+  .pools { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto; flex:none; margin-bottom:52px; }
+  .pool { border-radius:64px; }
+  .pool.human { grid-area:1 / 1 / 3 / 2; } .pool.ai { grid-area:2 / 1 / 4 / 2; } .pool.mix { grid-area:2 / 1; }
+  .zone { padding:22px 16px 28px; min-height:150px; }
+  .port { --d:88px; } .zone:not(.both) .port { --d:142px; }
+  .zone.human { grid-area:1 / 1; } .zone.both { grid-area:2 / 1; } .zone.ai { grid-area:3 / 1; }
+  .waiting { grid-area:2 / 1; margin:16px 0 0; border-radius:64px; padding:28px; }
+  #floor .wrap { flex-direction:column; align-items:flex-start; padding-bottom:120px; }
+  #reef { width:280px; }
+  .know { grid-template-columns:minmax(0,1fr); }
+  .levels { grid-template-columns:minmax(0,1fr); }
+  .levels > * { border:0; padding:6px 0; }
+  .levels > .top { display:none; }
+  .levels > h3, .levels > h3:nth-of-type(1), .levels > h3:last-of-type { padding:6px 20px; margin-top:18px; border-radius:20px; }
+  .levels .time::before { content:"찾는 데 걸린 시간(중앙값)"; font-size:15px; color:var(--soft); }
+  .big { display:flex; flex-direction:column; flex:none; }
+  #stage { width:min(100vw,(100dvh - 250px) * var(--ratio)); order:-1; }
+  .side { padding:16px 18px 24px; } .side h2 { font-size:34px; }
+  .list { flex:none; overflow:visible; }
+  .turn { order:-1; }
+}
+@media (max-width:560px) { .fake { font-size:16px; } }
+@media (max-height:640px) and (min-width:961px) { .side { gap:8px; padding:14px 20px; } .side h2 { font-size:32px; } }
+</style>
+</head>
+<body>
+<div class="fake" hidden>예시 데이터: 실제 기록이 아닌 가짜 숫자입니다</div>
+<div id="sea">
+  <div class="wrap head">
+    <h1 id="headline"></h1>
+    <div class="names" id="names"></div>
+  </div>
+  <div class="wrap pools" id="pools"></div>
+  <div id="floor">
+    <svg class="wave" viewBox="0 0 1280 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22C120 2 320 0 520 26S840 40 1000 16 1200 0 1280 8V65H0Z" fill="#54a9ad"/><path d="M0 40C150 16 300 20 470 38S800 62 960 40 1190 16 1280 28V65H0Z" style="fill:var(--ink)"/></svg>
+    <div class="bed">
+      <!-- 게임과 같은 산호와 물고기. 장식이며 결과와 관계없다. -->
+      <svg id="reef" aria-hidden="true"></svg>
+      <div class="wrap" id="bed"></div>
+    </div>
+  </div>
+</div>
+
+<svg class="shore" viewBox="0 0 1280 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H1280V10C1130 28 990 24 820 13S480 2 320 14 90 26 0 16Z" style="fill:var(--ink)"/></svg>
+<main class="wrap">
+  <div class="know" id="know"></div>
+  <div id="lone" hidden></div>
+
+  <section>
+    <h2>난이도마다 얼마나 찾았나</h2>
+    <div class="levels" id="levels"></div>
+    <p class="lead" style="font-size:15px;margin-top:14px">시간은 찾은 경우만 모은 중앙값입니다. 끝내 못 찾은 경우가 빠져, 어려운 그림에 실제로 들인 시간보다 짧게 보일 수 있습니다.</p>
+    <details><summary>표로 보기</summary><div class="scroll"><table id="table"></table></div></details>
+  </section>
+
+  <section>
+    <h2>누가 어떤 그림을 놓쳤나</h2>
+    <p class="lead">세로로 읽으면 여러 사람이 함께 놓친 그림이, AI 줄과 견주면 서로 다르게 놓친 그림이 보입니다.</p>
+    <div class="scroll" tabindex="0" aria-label="참가자별 성적표"><table id="people"></table></div>
+    <div class="key" id="key"></div>
+    <details id="dropped"><summary></summary><div class="scroll"><table></table></div></details>
+  </section>
+</main>
+<footer></footer>
+
+<dialog id="viewer" aria-labelledby="vTitle">
+  <div class="fake" hidden>예시 데이터: 실제 기록이 아닌 가짜 숫자입니다</div>
+  <div class="big">
+    <div class="side">
+      <div><h2 id="vTitle"></h2><p id="vCell"></p></div>
+      <fieldset aria-label="겹쳐 볼 것">
+        <label><input type="checkbox" data-layer="human"><span class="dot"></span>사람이 클릭한 자리</label>
+        <label><input type="checkbox" data-layer="ai"><span class="dot ai"></span>AI가 찍은 자리</label>
+        <label><input type="checkbox" data-layer="answer"><span class="dot answer"></span><span id="answerName"></span></label>
+      </fieldset>
+      <p class="small" id="vNote"></p>
+      <ul class="list" id="vList" tabindex="0" aria-label="답 목록"></ul>
+      <div class="turn"><button type="button" id="prev">이전 그림</button><button type="button" id="next" autofocus>다음 그림</button><button type="button" id="close">닫기</button></div>
+    </div>
+    <div id="stage"></div>
+  </div>
+</dialog>
+<div id="tip" popover="manual"></div>
+
+<script>
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
+// 이름은 파일에서 온 글자이므로 언제나 글자로만 넣는다.
+function el(tag, attrs = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined && v !== false) node.setAttribute(k, v === true ? "" : v);
+  node.append(...kids.filter(k => k !== null && k !== undefined && k !== false));
+  return node;
+}
+const sec = v => v === null ? "기록 없음" : `${v}초`;
+if (D.demo) { document.querySelectorAll(".fake").forEach(n => n.hidden = false); document.title = "[예시 데이터] " + document.title; document.documentElement.style.setProperty("--bar", "44px"); }
+
+/* 설명 풍선 */
+const tip = $("tip"), hideTip = () => { if (tip.matches(":popover-open")) tip.hidePopover(); };
+function showTip(node) {
+  tip.textContent = node.dataset.tip;
+  hideTip(); tip.showPopover();
+  const r = node.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  tip.style.left = Math.max(6, Math.min(innerWidth - t.width - 6, r.left + r.width / 2 - t.width / 2)) + "px";
+  tip.style.top = (r.top - t.height - 6 > 0 ? r.top - t.height - 6 : r.bottom + 6) + "px";
+}
+for (const [on, off] of [["pointerover", "pointerout"], ["focusin", "focusout"]]) {
+  document.addEventListener(on, e => { const n = e.target.closest?.("[data-tip]"); if (n) showTip(n); });
+  document.addEventListener(off, hideTip);
+}
+document.addEventListener("scroll", hideTip, true);
+
+/* 바다 */
+const shown = [];     // 크게 볼 때 넘기는 차례 = 화면에 놓인 차례
+const compared = D.items.filter(q => !D.hasAI || q.ai), lone = D.items.filter(q => D.hasAI && !q.ai);
+const NAMES = D.hasAI ? { human: "사람만 찾음", both: "둘 다 찾음", ai: "AI만 찾음", none: "둘 다 놓침" } : { human: "사람이 찾음", none: "사람이 놓침" };
+const inCell = kind => compared.filter(q => q.cell === kind);
+const cellName = q => D.hasAI && !q.ai ? `사람이 ${q.human ? "찾음" : "놓침"}, AI 답 없음` : NAMES[q.cell];
+// 정답 윤곽. box는 [왼쪽, 위, 한 변] 또는 [왼쪽, 위, 너비, 높이].
+function outline(q, [x, y, w, h = w], hidden) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`); svg.setAttribute("aria-hidden", "true");
+  for (const [d, c] of [[hidden && q.whole, "hid"], [q.outline, "case"], [q.outline, "line"]]) if (d) {
+    const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.setAttribute("class", c); svg.append(p);
+  }
+  return svg;
+}
+function port(q) {
+  const at = shown.push(q) - 1;
+  const b = el("button", { class: "port", type: "button", "aria-label": `${q.num}번 ${q.levelName}, ${D.n}명 중 ${q.hits}명 찾음. 크게 보기` },
+    el("span", { class: "lens" }, el("img", { src: q.thumb, alt: "" }), outline(q, q.crop, false)), el("span", {}, el("b", {}, `${q.num}번 ${q.levelName}`), el("br"), `${D.n}명 중 ${q.hits}명`));
+  b.addEventListener("click", () => openViewer(at));
+  return b;
+}
+const title = kind => el("h2", {}, NAMES[kind], el("b", {}, String(inCell(kind).length)));
+const fish = (list, none) => list.length ? el("div", { class: "fish" }, ...list.map(port)) : el("p", { class: "none" }, none);
+
+$("headline").textContent = D.headline;
+$("headline").style.setProperty("--len", D.headline.length);
+const who = (kind, ...t) => el("p", { class: "who " + kind }, ...t);
+$("names").append(
+  who("human", el("b", {}, D.n > 1 ? `사람 ${D.n}명, 평균 ${D.mean}마리 찾음` : `참가자 1명, ${D.mean}마리 찾음`)),
+  el("p", { class: "sure" }, D.caution),
+  who("ai", el("b", {}, D.hasAI ? `AI, ${D.aiHits}마리 찾음` : "AI, 아직 없음")));
+
+const zone = kind => el("div", { class: "zone " + kind }, title(kind), fish(inCell(kind), "없습니다"));
+if (D.hasAI) {
+  // 갈린 물고기가 주인공이므로 양쪽을 넓게, 겹친 곳은 좁게 잡는다.
+  const side = kind => { const n = inCell(kind).length; return n ? Math.min(2.4, 1.1 + n * .3) : .75; };
+  const middle = Math.min(1.9, .9 + inCell("both").length * .06);
+  $("pools").style.setProperty("--cols", [side("human"), middle, side("ai")].map(v => `minmax(0,${v}fr)`).join(" "));
+  $("pools").append(...["human", "ai", "mix"].map(k => el("div", { class: "pool " + k })), ...["human", "both", "ai"].map(zone));
+} else {
+  $("pools").style.setProperty("--cols", "minmax(0,1.4fr) 0 minmax(0,1fr)");
+  $("pools").append(el("div", { class: "pool human" }), zone("human"), el("div", { class: "waiting" }, el("h2", {}, "찾는 AI의 답은 아직 없습니다"),
+    el("p", {}, "ai_art_results.csv를 같은 폴더에 넣고 build_result.py를 다시 실행하면, 이 자리에 AI가 찾은 물고기가 겹쳐집니다.")));
+}
+$("bed").append(title("none"), fish(inCell("none"), "바닥에 남은 물고기가 없습니다"));
+
+/* 자리에 들어가는 가장 큰 크기로 그림을 키운다. */
+function fit() {
+  document.querySelectorAll(".zone .fish").forEach(b => b.style.paddingInline = "");
+  const zones = [...document.querySelectorAll(".zone")], narrow = matchMedia("(max-width:960px)").matches, large = innerWidth >= 1500 && innerHeight >= 850;
+  for (const z of zones) z.querySelectorAll(".port").forEach(p => narrow ? p.style.removeProperty("--d") : p.style.setProperty("--d", "40px"));
+  if (narrow) return;
+  const sizes = new Map();
+  for (const z of zones) {
+    const box = z.querySelector(".fish"), ports = z.querySelectorAll(".port");
+    if (!ports.length) continue;
+    const least = parseFloat(getComputedStyle(ports[0]).getPropertyValue("--label"));
+    const label = ports[0].offsetHeight - ports[0].querySelector(".lens").offsetHeight, w = box.clientWidth, h = box.clientHeight;
+    const most = z.classList.contains("both") ? (large ? 170 : 108) : (large ? 360 : 240);
+    let d = most;
+    for (; d > 60; d -= 2) {
+      const across = Math.floor((w + 16) / (Math.max(d, least) + 16)), rows = Math.ceil(ports.length / across);
+      if (across && rows * (d + label + 10) - 10 <= h) break;
+    }
+    const step = Math.max(d, least) + 16, lines = Math.ceil(ports.length / Math.max(1, Math.floor((w + 16) / step)));
+    box.style.paddingInline = lines > 1 ? Math.max(0, (w - Math.ceil(ports.length / lines) * step) / 2) + "px" : "";     // 여러 줄이면 고르게 나눈다
+    sizes.set(z, d);
+  }
+  // 사람 쪽과 AI 쪽은 같은 크기로 보여 준다.
+  const equal = Math.min(...[...sizes].filter(([z]) => !z.classList.contains("both")).map(([, d]) => d));
+  for (const [z, d] of sizes) z.querySelectorAll(".port").forEach(p => p.style.setProperty("--d", (z.classList.contains("both") ? d : equal) + "px"));
+}
+fit(); addEventListener("resize", fit);
+
+/* 바닥의 산호. 그리는 방법은 게임 첫 화면의 reef()와 같다. */
+{
+  const W = 860, H = 250, u = 1;
+  let seed = 11; const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
+  const n = v => v.toFixed(1), out = [];
+  const stroke = (d, color, w) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${n(w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const fill = (d, color) => `<path d="${d}" fill="${color}"/>`;
+  // 가지 산호: 줄기를 먼저 모두 칠하고 왼쪽에 밝은 선을 얹는다
+  const branch = (x, y, size, color, light, thick = 1) => {
+    const body = [], shine = [];
+    const grow = (x, y, a, len, w, left) => {
+      const bend = rnd(-.25, .25), mx = x + Math.cos(a + bend) * len * .5, my = y + Math.sin(a + bend) * len * .5, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+      body.push(stroke(`M${n(x)} ${n(y)}Q${n(mx)} ${n(my)} ${n(ex)} ${n(ey)}`, color, w));
+      const o = w * .22; shine.push(stroke(`M${n(x - o)} ${n(y - w * .2)}Q${n(mx - o)} ${n(my)} ${n(ex - o)} ${n(ey)}`, light, w * .2));
+      if (!left) return;
+      const spread = rnd(.38, .62);
+      grow(ex, ey, a * .8 - Math.PI / 2 * .2 - spread, len * rnd(.62, .8), w * .76, left - 1);
+      grow(ex, ey, a * .8 - Math.PI / 2 * .2 + spread, len * rnd(.62, .8), w * .76, left - 1);
+      if (rnd() > .45) grow(mx, my, a + (rnd() > .5 ? .8 : -.8), len * .55, w * .62, left - 2 > 0 ? 1 : 0);
+    };
+    grow(x, y, -Math.PI / 2 + rnd(-.1, .1), size * .36, size * .09 * thick, 3);
+    out.push(...body, ...shine);
+  };
+  const tubes = (x, y, size, color, light, dark) => {
+    for (const [dx, h] of [[-.42, .6], [.4, .72], [-.2, .92], [.2, 1.02], [0, .7]]) {
+      const w = size * .23, tx = x + dx * size, top = y - h * size;
+      out.push(stroke(`M${n(x + dx * size * .5)} ${n(y + 10)}Q${n(tx)} ${n(y - h * size * .4)} ${n(tx)} ${n(top)}`, color, w),
+        stroke(`M${n(tx - w * .24)} ${n(y - h * size * .3)}L${n(tx - w * .24)} ${n(top + w * .3)}`, light, w * .15),
+        `<ellipse cx="${n(tx)}" cy="${n(top - w * .14)}" rx="${n(w * .3)}" ry="${n(w * .17)}" fill="${dark}"/>`);
+    }
+  };
+  const kelp = (x, y, size, color, light) => {
+    for (const [dx, h, lean] of [[-.16, .75, -.2], [.18, .85, .22], [0, 1.1, .04]]) {
+      const bx = x + dx * size, tx = bx + lean * size, ty = y - h * size, w = size * .13, my = y - h * size * .5, mx = bx - lean * size * .3;
+      out.push(fill(`M${n(bx)} ${n(y + 8)}C${n(mx - w * 1.6)} ${n(my + w)} ${n(tx - w * 1.5)} ${n(my - w)} ${n(tx)} ${n(ty)}C${n(tx + w)} ${n(my - w)} ${n(mx + w * 2)} ${n(my + w)} ${n(bx)} ${n(y + 8)}Z`, color),
+        stroke(`M${n(bx)} ${n(y)}Q${n(mx + w * .1)} ${n(my)} ${n(tx - w * .1)} ${n(ty + size * .16)}`, light, size * .02));
+    }
+  };
+  const rock = (x, y, w, h, color, light, dark) => {
+    out.push(fill(`M${n(x - w * .5)} ${n(y + 12)}C${n(x - w * .54)} ${n(y - h * .5)} ${n(x - w * .34)} ${n(y - h * .92)} ${n(x - w * .08)} ${n(y - h)}C${n(x + w * .2)} ${n(y - h * 1.04)} ${n(x + w * .5)} ${n(y - h * .6)} ${n(x + w * .54)} ${n(y + 12)}Z`, color),
+      fill(`M${n(x + w * .16)} ${n(y - h * .56)}C${n(x + w * .3)} ${n(y - h * .7)} ${n(x + w * .5)} ${n(y - h * .5)} ${n(x + w * .54)} ${n(y + 12)}H${n(x + w * .08)}C${n(x + w * .16)} ${n(y - h * .2)} ${n(x + w * .06)} ${n(y - h * .3)} ${n(x + w * .16)} ${n(y - h * .56)}Z`, dark),
+      fill(`M${n(x - w * .32)} ${n(y - h * .72)}C${n(x - w * .2)} ${n(y - h * .98)} ${n(x + w * .1)} ${n(y - h * 1.04)} ${n(x + w * .2)} ${n(y - h * .84)}C${n(x + w * .1)} ${n(y - h * .68)} ${n(x - w * .14)} ${n(y - h * .74)} ${n(x - w * .32)} ${n(y - h * .72)}Z`, light));
+  };
+  kelp(520, 232, 150, "#4b9a62", "#86c47c");
+  rock(610, 240, 210, 112, "#a5566f", "#cf7f88", "#7f3d5e");
+  out.push(`<g transform="translate(588 118) scale(.62)"><path d="M150 0L214-46C204-16 204 16 216 44L150 8Z" fill="#e59a26"/><path d="M58-34C80-66 126-62 142-30Z" fill="#e59a26"/><path d="M0 4C26-46 116-54 164-4C122 50 34 54 0 4Z" fill="#f5b83f"/><path d="M8 12C48 34 112 32 158 2C120 50 34 54 8 12Z" fill="#e59a26"/><path d="M58-32C72-12 72 18 58 38" fill="none" stroke="#c47a17" stroke-width="5" stroke-linecap="round"/><circle cx="34" cy="-7" r="11" fill="#fff"/><circle cx="31" cy="-7" r="6" fill="#33183d"/></g>`);
+  branch(560, 240, 190, "#ff6f4e", "#ffa184", 1.15);
+  tubes(735, 236, 128, "#f5b83f", "#ffdc86", "#b9741c");
+  branch(818, 236, 190, "#f59ab5", "#ffc9d8", 1.1);
+  kelp(425, 240, 74, "#4b9a62", "#86c47c");
+  tubes(340, 242, 58, "#f59ab5", "#ffc9d8", "#b9567c");
+  out.push(fill(`M0 ${H}C120 ${H - 4} 200 ${H - 22} 330 ${H - 20}S560 ${H - 12} 660 ${H - 26} 800 ${H - 34} ${W} ${H - 30}V${H}Z`, "#33183d"));
+  $("reef").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  $("reef").innerHTML = out.join("");
+}
+
+/* 조건 */
+const know = (name, ...t) => $("know").append(el("div", {}, el("h3", {}, name), ...t.map(x => el("p", {}, x))));
+know("‘사람이 찾음’의 기준", `참가자의 절반 이상(${D.n}명 중 ${Math.ceil(D.n / 2)}명 이상)이 찾은 그림입니다. 그림을 누르면 전체가 보입니다.`);
+know("사람과 AI는 조건이 다릅니다", `사람에게는 제한 시간${D.limit ? `(${D.limit})` : ""}이 있고 AI에게는 없습니다. 점수만으로 누가 더 잘한다고 말할 수 없습니다.`);
+know(D.dropped.length ? `비교에서 뺀 판 ${D.dropped.length}개` : "비교에서 뺀 판 없음", D.dropped.length ? `끝까지 하지 않은 첫 판 ${D.unfinished}개, 같은 사람의 두 번째 이후 판 ${D.repeats}개입니다.` : "모두 끝까지 한 첫 판입니다.");
+if (D.warnings.length) $("know").append(el("div", { class: "check" }, el("h3", {}, "확인할 것"), el("ul", {}, ...D.warnings.map(w => el("li", {}, w)))));
+if (lone.length) { $("lone").hidden = false; $("lone").append(el("h3", {}, `AI의 답이 없는 그림 ${lone.length}장`), fish(lone)); }
+
+/* 난이도 */
+function bar(kind, name, value, max, label, text) {
+  const i = el("i"); i.style.width = 100 * value / max + "%";
+  return el("div", { class: `bar ${kind} ${name ? "" : "alone"}`, tabindex: 0, role: "img", "aria-label": text.replace("\n", ", "), "data-tip": text }, name && el("span", {}, name), el("div", {}, i, el("b", {}, label)));
+}
+const slowest = Math.max(1, ...D.levels.map(l => l.sec ?? 0));
+$("levels").append(el("div", { class: "top" }), el("div", { class: "top" }, "찾은 비율"), el("div", { class: "top" }, "사람이 찾는 데 걸린 시간"));
+for (const l of D.levels) $("levels").append(el("h3", { "data-level": ["쉬움", "보통", "어려움"].includes(l.name) ? { 쉬움: "easy", 보통: "normal", 어려움: "hard" }[l.name] : null }, l.name),
+  el("div", {}, bar("human", "사람", l.human, 100, `${l.human}%`, `사람 ${l.human}%\n${l.name}: ${l.tries}번 중 ${l.hits}번 찾음`),
+    D.hasAI ? bar("ai", "AI", l.ai, 100, `${l.ai}%`, `AI ${l.ai}%\n${l.name}: ${l.puzzles}장 중 ${l.aiHits}장 찾음`) : el("div", { class: "bar" }, el("span", {}, "AI"), el("span", {}, "아직 없음"))),
+  el("div", { class: "time" }, bar("human", "", l.sec ?? 0, slowest, sec(l.sec), `${sec(l.sec)}\n${l.name}: 찾은 ${l.timed}번의 중앙값`)));
+const table = (node, head, rows) => node.append(el("thead", {}, el("tr", {}, ...head.map(h => el("th", { scope: "col" }, h)))),
+  el("tbody", {}, ...rows.map(r => el("tr", {}, ...r.map((v, i) => el(i ? "td" : "th", i ? {} : { scope: "row" }, String(v)))))));
+table($("table"), ["난이도", "그림", "사람이 찾음", "사람 비율", "AI가 찾음", "AI 비율", "사람 시간 중앙값"],
+  D.levels.map(l => [l.name, `${l.puzzles}장`, `${l.tries}번 중 ${l.hits}번`, `${l.human}%`, D.hasAI ? `${l.puzzles}장 중 ${l.aiHits}장` : "아직 없음", D.hasAI ? `${l.ai}%` : "아직 없음", sec(l.sec)]));
+
+/* 참가자 */
+const first = D.items.map((q, i) => !i || q.level !== D.items[i - 1].level), gap = i => "mark" + (first[i] ? " gap" : "");
+function swim() {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+  svg.setAttribute("viewBox", "0 0 31 20"); svg.setAttribute("aria-hidden", "true"); p.setAttribute("d", "M2 10C7 1 18 1 23 8L29 3V17L23 12C18 19 7 19 2 10Z"); svg.append(p);
+  return svg;
+}
+const mark = (ok, i, name) => el("td", { class: gap(i) }, ok === null ? "-" :
+  el("span", { class: ok ? "ok" : "no", role: "img", "aria-label": ok ? "찾음" : "놓침", "data-tip": `${name} ${ok ? "찾음" : "놓침"}\n${D.items[i].num}번 ${D.items[i].levelName}` }, swim()));
+const groups = []; D.items.forEach((q, i) => first[i] ? groups.push([q.levelName, 1]) : groups.at(-1)[1]++);
+const sum = (a, b) => el("td", { class: "sum" }, String(a), el("small", {}, ` / ${b}`));
+function mini(q) {
+  const b = el("button", { class: "mini", type: "button", "aria-label": `${q.num}번 크게 보기` }, el("img", { src: q.thumb, alt: "" }), String(q.num));
+  b.addEventListener("click", () => openViewer(shown.indexOf(q)));
+  return b;
+}
+$("people").append(
+  el("thead", {}, el("tr", {}, el("th", { rowspan: 2, scope: "col" }, "참가자"), el("th", { rowspan: 2, scope: "col" }, "찾은 수"),
+    ...groups.map(([n, c]) => el("th", { colspan: c, class: "mark gap", scope: "colgroup" }, n)),
+    ...["걸린 시간", "틀린 클릭", "포기", "시간 초과"].map(t => el("th", { rowspan: 2, scope: "col" }, t))),
+    el("tr", {}, ...D.items.map((q, i) => el("th", { class: gap(i), scope: "col" }, mini(q))))),
+  el("tbody", {}, el("tr", { class: "airow" }, el("th", { scope: "row" }, "찾는 AI"),
+      ...(D.hasAI ? [sum(D.aiHits, D.total), ...D.items.map((q, i) => mark(q.ai ? q.ai.hit : null, i, "AI")), ...Array(4).fill(0).map(() => el("td", {}, "-"))]
+        : [el("td", { colspan: D.items.length + 5, style: "text-align:left" }, "아직 없음")])),
+    ...D.players.map(p => el("tr", {}, el("th", { scope: "row" }, p.name), sum(p.hits, D.puzzleCount),
+      ...p.marks.map((ok, i) => mark(ok, i, p.name)), ...[sec(p.sec), `${p.wrong}번`, `${p.gave_up}장`, `${p.timed_out}장`].map(t => el("td", {}, t))))));
+$("key").append(el("span", {}, el("span", { class: "ok" }, swim()), D.hasAI && el("span", { class: "ok aifish" }, swim()), "찾음"), el("span", {}, el("span", { class: "no" }, swim()), "놓침"), el("span", {}, "걸린 시간은 찾은 그림의 중앙값"));
+$("dropped").hidden = !D.dropped.length;
+$("dropped").firstChild.textContent = `비교에서 뺀 판 ${D.dropped.length}개 보기`;
+table($("dropped").querySelector("table"), ["참가자", "시작한 때", "뺀 까닭", "찾은 수"], D.dropped.map(d => [d.name, d.at || "기록 없음", d.why, `${d.hits} / ${d.done}`]));
+
+/* 크게 보기 */
+const viewer = $("viewer"), stage = $("stage"), layers = { human: true, ai: true, answer: true };
+let now = 0;
+function pin(kind, hit, at, q, text) {
+  const b = el("span", { class: `pin ${kind} ${hit ? "" : "miss"}`, "data-layer": kind, tabindex: 0, role: "img", "aria-label": text.replace("\n", ", "), "data-tip": text }, el("i"));
+  b.style.left = 100 * at[0] / q.w + "%"; b.style.top = 100 * at[1] / q.h + "%";
+  return b;
+}
+const how = c => c.hit ? `찾음 ${sec(c.sec)}` : c.timed_out ? "시간 초과" : c.gave_up ? "포기" : "놓침";
+function draw() {
+  const q = shown[now], svg = outline(q, [0, 0, q.w, q.h], true);
+  svg.dataset.layer = "answer";
+  viewer.dataset.level = q.level;
+  viewer.style.setProperty("--ratio", q.w / q.h);
+  viewer.style.setProperty("--off", D.demo ? "44px" : "0px");
+  const dots = q.clicks.filter(c => c.at), sure = q.ai && q.ai.confidence !== null ? `확신 ${q.ai.confidence}` : "";
+  stage.replaceChildren(el("img", { src: q.image, alt: `${q.num}번 그림` }), svg, ...dots.map(c => pin("human", c.hit, c.at, q, `${c.name}\n${how(c)}`)));
+  if (q.ai?.at) stage.append(pin("ai", q.ai.hit, q.ai.at, q, [`AI ${q.ai.hit ? "찾음" : "놓침"}`, sure].filter(Boolean).join("\n")));
+  $("vTitle").textContent = `${q.num}번 ${q.levelName}`;
+  $("vCell").textContent = `${cellName(q)}, 사람 ${D.n}명 중 ${q.hits}명`;
+  $("answerName").textContent = q.whole ? "정답 윤곽 (흰 선은 가려진 몸)" : "정답 윤곽";
+  const empty = q.clicks.length - dots.length;
+  $("vNote").textContent = ["속이 찬 표시는 찾음, 속이 빈 표시는 놓침입니다.", empty ? `클릭한 자리가 없는 사람 ${empty}명은 그림에 표시되지 않습니다.` : "",
+    q.ai && !q.ai.at ? "AI가 찍은 자리는 기록되지 않았습니다." : ""].filter(Boolean).join(" ");
+  const line = (a, b) => el("li", {}, el("span", {}, a), el("span", {}, b));
+  $("vList").replaceChildren(line("찾는 AI", q.ai ? [q.ai.hit ? "찾음" : "놓침", sure].filter(Boolean).join(", ") : "아직 없음"), ...q.clicks.map(c => line(c.name, how(c) + (c.at ? "" : ", 자리 없음"))));
+  applyLayers();
+}
+function applyLayers() { stage.querySelectorAll("[data-layer]").forEach(n => { n.style.display = layers[n.dataset.layer] ? "" : "none"; }); }
+document.querySelectorAll("input[data-layer]").forEach(i => { i.checked = true; i.addEventListener("change", () => { layers[i.dataset.layer] = i.checked; applyLayers(); }); });
+function openViewer(i) { hideTip(); now = i; draw(); viewer.showModal(); }
+function turn(d) { hideTip(); now = (now + d + shown.length) % shown.length; draw(); }
+$("prev").addEventListener("click", () => turn(-1)); $("next").addEventListener("click", () => turn(1));
+$("close").addEventListener("click", () => viewer.close());
+viewer.addEventListener("close", hideTip);
+document.addEventListener("keydown", e => { if (!viewer.open) return; if (e.key === "ArrowLeft") turn(-1); if (e.key === "ArrowRight") turn(1); });
+</script>
+</body>
+</html>
