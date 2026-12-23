@@ -1,0 +1,18 @@
+# 수업 사진에서 오린 산호가 들어간 파일은 공개 저장소에 올리지 않는다
+work/
+runs/
+targets/
+*.jpg
+*.jpeg
+*.gif
+*.html
+!template.html
+!design_template.html
+*.pt
+*.npz
+*.log
+target*.png
+recovery*.png
+growth*.png
+__pycache__/
+!timing_*.png

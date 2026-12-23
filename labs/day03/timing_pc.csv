@@ -1,7 +1,7 @@
 ﻿source,model,cpu,threads,torch_version,simultaneous,dataset,data_id,version,repeats,checked,n,scope,ms,low,high,per_s,peak_MiB
-local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,1,CPU,0.08565,0.0811,0.1213,11675.423234092235,
-local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,48,CPU,6.65555,5.9849,7.082,7212.026053444119,
-local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,1,GPU,0.13225,0.1302,0.1407,7561.436672967863,1.75927734375
-local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,1,roundtrip,0.28369999999999995,0.2352,0.3373,3524.8501938667614,1.75927734375
-local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,48,GPU,5.40305,5.2464,6.482,8883.87114685224,84.37548828125
-local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,48,roundtrip,8.10845,7.7476,10.6886,5919.7503838588145,84.37548828125
+local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,1,CPU,0.09040000000000001,0.0838,0.1269,11061.946902654867,
+local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,48,CPU,6.4193999999999996,5.5625,7.0752,7477.334330311244,
+local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,1,GPU,0.051750000000000004,0.0496,0.0654,19323.67149758454,1.75927734375
+local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,1,roundtrip,0.1449,0.1242,0.5621,6901.311249137336,1.75927734375
+local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,48,GPU,0.817,0.815,1.0551,58751.5299877601,84.37548828125
+local,NVIDIA GeForce GTX 1660 SUPER,"Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",12,2.11.0+cu128,unknown,SUIM,bdcd09d2993e55eb,pixels-2,10,NumPy,48,roundtrip,2.1597,2.1354,3.045,22225.309070704265,84.37548828125
