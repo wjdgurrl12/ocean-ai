@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부산 바다 수온 대시보드</title>
+<style>
+:root{--page:#eef1f3;--surface:#fff;--ink:#0d2233;--ink2:#5a6b78;--grid:#e3e8ec;--line:#d9e0e5;
+  --navy:#0b2a42;--a:#1d6fd1;--b:#0c8f72;--land:#ece5d3;--coast:#7d745f;--sea:#cfe0e8;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.55 "Pretendard",system-ui,"Malgun Gothic",sans-serif;word-break:keep-all}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+header{background:radial-gradient(120% 160% at 85% 0%,#1b5578 0%,var(--navy) 55%,#071d30 100%);color:#fff;padding:26px 0 74px}
+header .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:18px}
+.eyebrow{font-size:12px;letter-spacing:.18em;color:#8fc0da}
+h1{margin:4px 0 2px;font-size:30px;letter-spacing:-.02em}
+header p{margin:0;color:#b8d2e2}
+.hero{text-align:right;font-variant-numeric:tabular-nums}
+.hero b{display:block;font-size:52px;line-height:1.1;font-weight:700;letter-spacing:-.03em}
+.hero span{color:#b8d2e2}
+main{margin-top:-52px;padding-bottom:36px;display:grid;gap:18px}
+.panel{background:var(--surface);border-radius:16px;box-shadow:0 1px 2px rgba(11,42,66,.06),0 10px 30px rgba(11,42,66,.08);padding:20px;min-width:0}
+h2{margin:0;font-size:16px;letter-spacing:-.01em}
+.sub{color:var(--ink2);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+input,select,button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:6px 11px}
+button{cursor:pointer}button:hover{border-color:#9fb1bd}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.seg{display:inline-flex;background:var(--page);border-radius:11px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--ink2);padding:5px 12px;border-radius:8px}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(11,42,66,.18)}
+.timebar{padding:12px 16px;flex-wrap:nowrap}
+input[type=range]{flex:1;min-width:60px;padding:0;border:0;accent-color:var(--navy)}
+.cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.cols{grid-template-columns:1fr}.timebar{flex-wrap:wrap}.hero{text-align:left}}
+.side{display:grid;gap:18px}
+svg{display:block;width:100%;height:auto}
+svg text{fill:var(--ink2);font-size:11px}
+.mapframe{margin:14px 0 10px;border-radius:12px;overflow:hidden;border:1px solid #9fb6c4}
+#map{cursor:crosshair}
+.scale{height:12px;border-radius:6px;margin-bottom:2px}
+.point{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;margin-top:10px;padding:12px 14px;border-radius:12px}
+.point[aria-pressed=true]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+.pin{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700}
+.point b{font-size:26px;font-variant-numeric:tabular-nums;display:block;line-height:1.2}
+.delta{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;padding:3px 9px;border-radius:20px;background:var(--page)}
+.delta.up{background:#fde7e4;color:#a31f27}.delta.down{background:#e2eefb;color:#14559f}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 5px 0 12px}
+.periods{margin-top:12px;display:grid;gap:8px}
+.periods .row{flex-wrap:nowrap;font-size:13px}.periods input{min-width:0;flex:1;padding:4px 7px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{padding:6px 5px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
+th{color:var(--ink2);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+details summary{cursor:pointer;color:var(--ink2)}
+footer{color:var(--ink2);font-size:12.5px;padding:0 4px}
+#tip{position:fixed;pointer-events:none;background:var(--navy);color:#fff;border-radius:9px;padding:8px 11px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:none;white-space:pre;font-size:12px;z-index:9;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">BUSAN · KOREA STRAIT</div>
+      <h1>부산 바다 수온</h1>
+      <p>해수면 온도(SST) · 2020~2024년 일별 관측 분석 자료</p>
+    </div>
+    <div class="hero" id="hero"></div>
+  </div>
+</header>
+<main class="wrap">
+<section class="panel row timebar">
+  <input type="date" id="date" aria-label="날짜">
+  <button id="prev" aria-label="하루 전">‹</button>
+  <input type="range" id="slider" aria-label="날짜 슬라이더">
+  <button id="next" aria-label="하루 뒤">›</button>
+</section>
+
+<div class="cols">
+  <section class="panel">
+    <div class="row between">
+      <h2 id="mapTitle">수온 지도</h2>
+      <div class="row">
+        <div class="seg"><button data-mode="sst" aria-pressed="true">수온</button><button data-mode="diff" aria-pressed="false">5년 평균 대비</button></div>
+        <div class="seg"><button data-view="smooth" aria-pressed="true">부드럽게</button><button data-view="grid" aria-pressed="false">격자 원값</button></div>
+      </div>
+    </div>
+    <div class="mapframe"><svg id="map" role="img" aria-label="부산과 대한해협의 해수면 온도 지도"></svg></div>
+    <div class="scale" id="scale"></div>
+    <div class="row between sub" id="scaleText"></div>
+    <div class="sub" id="mapNote"></div>
+  </section>
+
+  <div class="side">
+    <section class="panel">
+      <h2>비교 지점</h2>
+      <div class="sub">A 또는 B를 고른 뒤 지도를 누르면 위치가 바뀝니다.</div>
+      <button class="point" id="pickA"></button>
+      <button class="point" id="pickB"></button>
+    </section>
+    <section class="panel">
+      <h2>두 기간 비교</h2>
+      <div class="periods">
+        <div class="row">기간 1<input type="date" id="p1s">~<input type="date" id="p1e"></div>
+        <div class="row">기간 2<input type="date" id="p2s">~<input type="date" id="p2e"></div>
+      </div>
+      <div class="scroll" id="periods" style="margin-top:12px"></div>
+    </section>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="row between">
+    <h2>지점별 일별 수온 (°C)</h2>
+    <div class="row">
+      <span id="legend"></span>
+      <select id="range" aria-label="그래프 기간">
+        <option value="all">2020~2024 전체</option>
+        <option value="2020">2020년</option><option value="2021">2021년</option><option value="2022">2022년</option>
+        <option value="2023">2023년</option><option value="2024" selected>2024년</option>
+      </select>
+    </div>
+  </div>
+  <svg id="line" role="img" aria-label="두 지점의 일별 수온 선 그래프" style="margin-top:12px"></svg>
+  <details><summary>월평균 표로 보기</summary><div class="scroll" id="monthly"></div></details>
+</section>
+
+<footer>
+  <div>자료: NOAA OISST v2.1 (강의 2일차 <code>busan_2020_2024.nc</code>). <span id="meta"></span></div>
+  <div>"5년 평균"은 2020~2024년의 같은 월·일 평균이며 30년 기후 평년값이 아닙니다(2월 29일은 두 해만 평균). 격자 하나는 약 25 km라서 연안·양식장 수온과 다를 수 있습니다.</div>
+  <div>해안선은 위치 참고용으로 손으로 근사해 그린 것입니다. 정밀 지도나 항해 용도가 아닙니다.</div>
+</footer>
+</main>
+<div id="tip"></div>
+
+<script>
+const D = __DATA__;
+const NT = D.dates.length, NY = D.lat.length, NX = D.lon.length;
+const $ = id => document.getElementById(id);
+const get = (t, y, x) => { const v = D.sst[(t * NY + y) * NX + x]; return v === null ? null : v / 100; };
+const fmt = (v, sign) => v === null ? "값 없음" : (sign && v > 0 ? "+" : "") + v.toFixed(2);
+const mean = a => { const v = a.filter(x => x !== null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+const coord = p => `${D.lat[p.y]}°N ${D.lon[p.x]}°E`;
+
+// 같은 월·일끼리 묶어 5년 평균을 구한다.
+const sameDay = {};
+D.dates.forEach((d, t) => (sameDay[d.slice(5)] ||= []).push(t));
+const normal = (t, y, x) => mean(sameDay[D.dates[t].slice(5)].map(i => get(i, y, x)));
+
+const all = D.sst.filter(v => v !== null);
+const DIFF = 4;
+
+const SEQ = ["#ffe9e0", "#ffc4b0", "#ff977d", "#ef6450", "#d13a34", "#a31f27", "#6e0f1f"];
+const DIV = ["#184f95", "#3987e5", "#9ec5f4", "#e4e3df", "#f4a9a8", "#e34948", "#9c2423"];
+function ramp(stops, r) {
+  r = Math.max(0, Math.min(1, r)) * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(r)), f = r - i;
+  const c = s => [1, 3, 5].map(k => parseInt(s.slice(k, k + 2), 16));
+  const a = c(stops[i]), b = c(stops[i + 1]);
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(",")})`;
+}
+
+const state = { t: D.dates.indexOf("2024-07-24"), mode: "sst", view: "smooth", pick: "A", A: { y: 6, x: 4 }, B: { y: 8, x: 8 } };
+
+const tip = $("tip");
+function showTip(e, text) {
+  tip.textContent = text; tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (e.clientY + 12) + "px";
+}
+const hideTip = () => tip.style.display = "none";
+
+const NS = "http://www.w3.org/2000/svg";
+function el(parent, tag, attrs, text) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (text !== undefined) n.textContent = text;
+  parent.appendChild(n);
+  return n;
+}
+
+// 해안선: 위치 참고용으로 손으로 근사한 [경도, 위도] 점. 정밀 해안선 자료가 아니다.
+const LAND = [
+  // 한반도
+  [[127.8,36.2],[127.8,34.98],[128.0,35.0],[128.1,34.93],[128.25,34.91],[128.34,34.83],[128.43,34.83],[128.46,34.93],[128.39,35.0],[128.49,35.08],[128.57,35.19],[128.65,35.1],[128.76,35.09],[128.84,35.04],[128.96,35.04],[129.0,35.09],[129.04,35.06],[129.08,35.11],[129.13,35.1],[129.13,35.155],[129.19,35.17],[129.23,35.23],[129.27,35.29],[129.34,35.35],[129.37,35.44],[129.44,35.49],[129.44,35.62],[129.48,35.76],[129.5,35.9],[129.55,36.0],[129.57,36.2]],
+  // 거제도
+  [[128.49,34.93],[128.6,35.01],[128.71,35.0],[128.74,34.93],[128.7,34.88],[128.74,34.83],[128.68,34.73],[128.62,34.74],[128.6,34.71],[128.52,34.75],[128.55,34.83],[128.47,34.86]],
+  // 남해도
+  [[127.86,34.9],[127.98,34.93],[128.06,34.86],[128.06,34.74],[127.98,34.71],[127.9,34.75]],
+  // 쓰시마
+  [[129.27,34.69],[129.38,34.69],[129.49,34.66],[129.47,34.56],[129.39,34.46],[129.37,34.33],[129.32,34.2],[129.28,34.12],[129.2,34.09],[129.17,34.19],[129.22,34.31],[129.19,34.43],[129.24,34.47],[129.21,34.58]],
+  // 이키
+  [[129.66,33.85],[129.75,33.86],[129.8,33.77],[129.71,33.73],[129.65,33.77]],
+  // 히라도
+  [[129.43,33.2],[129.5,33.27],[129.48,33.35],[129.56,33.39],[129.57,33.3],[129.53,33.18],[129.46,33.15]],
+  // 규슈
+  [[129.62,32.8],[129.73,33.1],[129.62,33.2],[129.58,33.34],[129.72,33.36],[129.8,33.35],[129.84,33.47],[129.91,33.52],[129.98,33.45],[130.05,33.54],[130.13,33.58],[130.2,33.65],[130.3,33.66],[130.27,33.59],[130.4,33.6],[130.36,33.66],[130.43,33.69],[130.47,33.79],[130.49,33.88],[130.6,33.91],[130.75,33.93],[130.86,33.95],[130.96,33.96],[131.02,33.88],[131.2,33.62],[131.2,32.8],[130.55,32.8],[130.45,33.05],[130.4,33.15],[130.25,33.18],[130.14,33.08],[130.2,32.94],[130.1,32.8]],
+  // 혼슈 서쪽 끝
+  [[130.93,33.96],[130.9,34.05],[130.92,34.17],[130.87,34.33],[131.0,34.42],[131.2,34.43],[131.2,33.93],[131.02,33.97]],
+];
+const CITIES = [["부산", 129.075, 35.18, "w"], ["울산", 129.31, 35.54, "w"], ["창원", 128.68, 35.23, "w"], ["거제", 128.62, 34.88, "w"], ["후쿠오카", 130.40, 33.59, "s"]];
+const WATERS = [["동 해", 130.35, 35.6], ["대 한 해 협", 129.95, 34.72], ["남 해", 128.45, 34.3], ["쓰시마", 128.93, 34.45]];
+
+// 지도 좌표: 위도 34.5° 부근의 가로세로 비를 맞춘 등장방형 투영.
+const W0 = 128, E0 = 131, S0 = 33, N0 = 36;
+const MW = 720, MH = Math.round(MW / Math.cos(34.5 * Math.PI / 180));
+const px = lon => (lon - W0) / (E0 - W0) * MW;
+const py = lat => (N0 - lat) / (N0 - S0) * MH;
+const landPath = LAND.map(p => "M" + p.map(([x, y]) => px(x).toFixed(1) + " " + py(y).toFixed(1)).join("L") + "Z").join("");
+
+// 격자값 사이를 채운다. 값 있는 이웃만 쓰고, 연안은 1.5칸 안의 가장 가까운 값으로 넓힌다.
+function sample(field, fx, fy) {
+  const x0 = Math.floor(fx), y0 = Math.floor(fy);
+  let sum = 0, weight = 0;
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+    const v = field[y0 + j]?.[x0 + i];
+    if (v === null || v === undefined) continue;
+    const w = (i ? fx - x0 : 1 - fx + x0) * (j ? fy - y0 : 1 - fy + y0);
+    sum += v * w; weight += w;
+  }
+  if (weight > 0.02) return sum / weight;
+  let best = null, dist = 2.25;
+  for (let y = y0 - 1; y <= y0 + 2; y++) for (let x = x0 - 1; x <= x0 + 2; x++) {
+    const v = field[y]?.[x];
+    if (v === null || v === undefined) continue;
+    const d = (x - fx) ** 2 + (y - fy) ** 2;
+    if (d < dist) { dist = d; best = v; }
+  }
+  return best;
+}
+
+function raster(field, color) {
+  const w = 360, h = Math.round(w * MH / MW);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d"), img = ctx.createImageData(w, h);
+  const lut = Array.from({ length: 256 }, (_, i) => color(i / 255).match(/\d+/g).map(Number));
+  const vals = new Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const lon = W0 + (i + .5) / w * (E0 - W0), lat = N0 - (j + .5) / h * (N0 - S0);
+    vals[j * w + i] = sample(field, (lon - D.lon[0]) / .25, (lat - D.lat[0]) / .25);
+  }
+  vals.forEach((v, k) => {
+    if (v === null) return;
+    const c = lut[Math.max(0, Math.min(255, Math.round(color.norm(v) * 255)))];
+    // 1°C마다 옅은 등온선을 긋는다.
+    const right = vals[k + 1], below = vals[k + w];
+    const edge = [right, below].some(n => n !== null && n !== undefined && Math.floor(n) !== Math.floor(v));
+    img.data.set([...c.map(n => edge ? Math.round(n + (255 - n) * .55) : n), 255], k * 4);
+  });
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL();
+}
+
+function drawMap() {
+  const svg = $("map"); svg.textContent = "";
+  svg.setAttribute("viewBox", `0 0 ${MW} ${MH}`);
+  const diff = state.mode === "diff";
+  const field = [], today = [];
+  for (let y = 0; y < NY; y++) {
+    field[y] = [];
+    for (let x = 0; x < NX; x++) {
+      const v = get(state.t, y, x);
+      if (v !== null) today.push(v);
+      field[y][x] = v === null ? null : diff ? v - normal(state.t, y, x) : v;
+    }
+  }
+  // 수온 색은 고른 날의 최저~최고에 맞춘다. 날짜끼리는 색이 아니라 숫자로 비교한다.
+  const lo = Math.floor(Math.min(...today)), hi = Math.ceil(Math.max(...today));
+  const norm = v => diff ? (v + DIFF) / (2 * DIFF) : (v - lo) / (hi - lo);
+  const color = r => ramp(diff ? DIV : SEQ, r);
+  color.norm = norm;
+
+  const defs = el(svg, "defs", {});
+  const clip = el(defs, "clipPath", { id: "sea" });
+  el(clip, "path", { d: `M0 0H${MW}V${MH}H0Z` + landPath, "clip-rule": "evenodd" });
+  const hatch = el(defs, "pattern", { id: "hatch", width: 8, height: 8, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+  el(hatch, "line", { x1: 0, y1: 0, x2: 0, y2: 8, stroke: "#9db8c6", "stroke-width": 2 });
+  el(svg, "rect", { width: MW, height: MH, fill: "var(--sea)" });
+  el(svg, "rect", { width: MW, height: MH, fill: "url(#hatch)" });
+
+  if (state.view === "smooth") {
+    el(svg, "image", { href: raster(field, color), x: 0, y: 0, width: MW, height: MH, preserveAspectRatio: "none", "clip-path": "url(#sea)" });
+    el(svg, "path", { d: landPath, fill: "var(--land)", stroke: "var(--coast)", "stroke-width": 1.5, "stroke-linejoin": "round" });
+  } else {
+    el(svg, "path", { d: landPath, fill: "var(--land)" });
+    field.forEach((row, y) => row.forEach((v, x) => {
+      if (v !== null) el(svg, "rect", { x: px(D.lon[x] - .125) + .5, y: py(D.lat[y] + .125) + .5, width: MW / NX - 1, height: MH / NY - 1, fill: color(norm(v)) });
+    }));
+    el(svg, "path", { d: landPath, fill: "none", stroke: "#2f2a1f", "stroke-width": 1.5, "stroke-linejoin": "round" });
+  }
+
+  // 경위선
+  const line = { stroke: "#0b2a42", "stroke-opacity": .18, "stroke-dasharray": "2 5" };
+  const small = "fill:#0b2a42;font-size:14px;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-opacity:.75";
+  for (let lon = 129; lon <= 130; lon++) { el(svg, "line", { x1: px(lon), x2: px(lon), y1: 0, y2: MH, ...line }); el(svg, "text", { x: px(lon) + 5, y: MH - 8, style: small }, lon + "°E"); }
+  for (let lat = 34; lat <= 35; lat++) { el(svg, "line", { x1: 0, x2: MW, y1: py(lat), y2: py(lat), ...line }); el(svg, "text", { x: 8, y: py(lat) - 6, style: small }, lat + "°N"); }
+
+  for (const [name, lon, lat] of WATERS)
+    el(svg, "text", { x: px(lon), y: py(lat), "text-anchor": "middle", style: "fill:#0b2a42;font-size:17px;font-style:italic;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-opacity:.6" }, name);
+  for (const [name, lon, lat, side] of CITIES) {
+    el(svg, "circle", { cx: px(lon), cy: py(lat), r: 4.5, fill: "#0d2233", stroke: "#fff", "stroke-width": 1.5 });
+    el(svg, "text", { x: px(lon) + (side === "w" ? -9 : 0), y: py(lat) + (side === "w" ? 5 : 24), "text-anchor": side === "w" ? "end" : "middle", style: "fill:#0d2233;font-size:17px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px" }, name);
+  }
+  for (const k of ["A", "B"]) {
+    const p = state[k], x = px(D.lon[p.x]), y = py(D.lat[p.y]);
+    const g = el(svg, "g", { transform: `translate(${x} ${y})` });
+    el(g, "path", { d: "M0 0C-5 -10 -17 -18 -17 -30A17 17 0 1 1 17 -30C17 -18 5 -10 0 0Z", fill: `var(--${k.toLowerCase()})`, stroke: "#fff", "stroke-width": 2.5 });
+    el(g, "text", { y: -24, "text-anchor": "middle", style: "fill:#fff;font-size:18px;font-weight:700" }, k);
+  }
+
+  // 축척과 방위
+  const km50 = 50 / (111.32 * Math.cos(34.5 * Math.PI / 180)) / (E0 - W0) * MW;
+  el(svg, "rect", { x: MW - km50 - 34, y: MH - 58, width: km50 + 20, height: 42, rx: 7, fill: "#fff", "fill-opacity": .88 });
+  el(svg, "path", { d: `M${MW - km50 - 24} ${MH - 30}v7h${km50}v-7`, fill: "none", stroke: "#0d2233", "stroke-width": 2 });
+  el(svg, "text", { x: MW - km50 / 2 - 24, y: MH - 34, "text-anchor": "middle", style: "fill:#0d2233;font-size:14px" }, "50 km");
+  const north = el(svg, "g", { transform: `translate(${MW - 34} 40)` });
+  el(north, "circle", { r: 22, fill: "#fff", "fill-opacity": .88 });
+  el(north, "path", { d: "M0 -16L6 2L0 -2L-6 2Z", fill: "#0d2233" });
+  el(north, "text", { y: 16, "text-anchor": "middle", style: "fill:#0d2233;font-size:13px;font-weight:700" }, "N");
+
+  const hit = el(svg, "rect", { width: MW, height: MH, fill: "transparent" });
+  const cell = e => {
+    const b = svg.getBoundingClientRect();
+    const lon = W0 + (e.clientX - b.left) / b.width * (E0 - W0), lat = N0 - (e.clientY - b.top) / b.height * (N0 - S0);
+    return { x: Math.max(0, Math.min(NX - 1, Math.floor((lon - W0) / .25))), y: Math.max(0, Math.min(NY - 1, Math.floor((lat - S0) / .25))) };
+  };
+  hit.addEventListener("mousemove", e => {
+    const p = cell(e), v = get(state.t, p.y, p.x), d = v === null ? null : v - normal(state.t, p.y, p.x);
+    showTip(e, `${coord(p)} 격자\n수온 ${fmt(v)}${v === null ? "" : " °C"}\n5년 평균 대비 ${fmt(d, true)}${d === null ? "" : " °C"}`);
+  });
+  hit.addEventListener("mouseleave", hideTip);
+  hit.addEventListener("click", e => { hideTip(); state[state.pick] = cell(e); render(); });
+
+  $("mapTitle").textContent = `${D.dates[state.t]} ${diff ? "5년 평균 대비" : "수온"}`;
+  $("scale").style.background = `linear-gradient(90deg,${(diff ? DIV : SEQ).join(",")})`;
+  $("scaleText").innerHTML = (diff ? [`-${DIFF} °C 이하`, "0", `+${DIFF} °C 이상`] : [`${lo} °C`, `${(lo + hi) / 2} °C`, `${hi} °C`])
+    .map(t => `<span>${t}</span>`).join("");
+  $("mapNote").textContent = (state.view === "smooth"
+    ? "약 25 km 격자값 사이를 보간하고 연안까지 넓혀 그렸습니다. 흰 선은 1°C 간격입니다."
+    : "자료의 격자값을 그대로 칠했습니다.") + " 빗금은 값이 없는 바다입니다." + (diff ? "" : " 색 범위는 날짜마다 달라집니다.");
+}
+
+function drawSummary() {
+  const t = state.t, day = [], diffs = [];
+  for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+    const v = get(t, y, x);
+    if (v !== null) { day.push(v); diffs.push(v - normal(t, y, x)); }
+  }
+  $("hero").innerHTML = `<span>${D.dates[t]} 해역 평균</span><b>${fmt(mean(day))}°C</b><span>5년 평균 대비 ${fmt(mean(diffs), true)}°C · 값 있는 칸 ${day.length}/${NY * NX}</span>`;
+  for (const k of ["A", "B"]) {
+    const p = state[k], v = get(t, p.y, p.x), d = v === null ? null : v - normal(t, p.y, p.x);
+    $("pick" + k).innerHTML = `<span class="pin" style="background:var(--${k.toLowerCase()})">${k}</span>
+      <span><span class="sub">${coord(p)}</span><b>${fmt(v)}${v === null ? "" : "°C"}</b></span>
+      <span class="delta ${d === null ? "" : d > 0 ? "up" : "down"}">${d === null ? "—" : "평균 대비 " + fmt(d, true)}</span>`;
+    $("pick" + k).setAttribute("aria-pressed", state.pick === k);
+  }
+}
+
+const rangeIdx = () => {
+  const r = $("range").value;
+  return D.dates.map((d, i) => i).filter(i => r === "all" || D.dates[i].startsWith(r));
+};
+
+function drawLine() {
+  const svg = $("line"); svg.textContent = "";
+  const W = Math.max(320, svg.clientWidth || 1000), H = 280, L = 34, R = 20, T = 10, B = 24;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const idx = rangeIdx(), n = idx.length;
+  const series = ["A", "B"].map(k => ({ k, v: idx.map(t => get(t, state[k].y, state[k].x)) }));
+  const vals = series.flatMap(s => s.v).filter(v => v !== null);
+  if (!vals.length) { el(svg, "text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, "고른 지점에 값이 없습니다. 바다 칸을 고르세요."); return; }
+  const min = Math.floor(Math.min(...vals) / 2) * 2, max = Math.ceil(Math.max(...vals) / 2) * 2 || min + 2;
+  const X = i => L + i / (n - 1) * (W - L - R), Y = v => T + (max - v) / (max - min) * (H - T - B);
+  for (let v = min; v <= max; v += max - min > 12 ? 4 : 2) {
+    el(svg, "line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--grid)" });
+    el(svg, "text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, v);
+  }
+  const yearly = $("range").value === "all";
+  idx.forEach((t, i) => {
+    const d = D.dates[t];
+    if (yearly ? d.endsWith("01-01") : d.endsWith("-01") && (W > 600 || Number(d.slice(5, 7)) % 2 === 1))
+      el(svg, "text", { x: X(i), y: H - 6, "text-anchor": "middle" }, yearly ? d.slice(0, 4) : Number(d.slice(5, 7)) + "월");
+  });
+  for (const s of series) {
+    let path = "", pen = false;
+    s.v.forEach((v, i) => { if (v === null) { pen = false; return; } path += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; });
+    el(svg, "path", { d: path, fill: "none", stroke: `var(--${s.k.toLowerCase()})`, "stroke-width": 2, "stroke-linejoin": "round" });
+  }
+  const sel = idx.indexOf(state.t);
+  if (sel >= 0) el(svg, "line", { x1: X(sel), x2: X(sel), y1: T, y2: H - B, stroke: "var(--ink2)", "stroke-dasharray": "3 3" });
+  const cross = el(svg, "line", { y1: T, y2: H - B, stroke: "var(--ink2)", visibility: "hidden" });
+  const hit = el(svg, "rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent", style: "cursor:crosshair" });
+  const at = e => { const b = svg.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.round(((e.clientX - b.left) / b.width * W - L) / (W - L - R) * (n - 1)))); };
+  hit.addEventListener("mousemove", e => {
+    const i = at(e);
+    cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
+    showTip(e, `${D.dates[idx[i]]}\n` + series.map(s => `지점 ${s.k}  ${fmt(s.v[i])}`).join("\n"));
+  });
+  hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  hit.addEventListener("click", e => { state.t = idx[at(e)]; render(); });
+}
+
+function drawMonthly() {
+  const months = {};
+  rangeIdx().forEach(t => (months[D.dates[t].slice(0, 7)] ||= []).push(t));
+  $("monthly").innerHTML = "<table><tr><th>월</th><th>지점 A (°C)</th><th>지점 B (°C)</th></tr>" +
+    Object.entries(months).map(([m, ts]) => `<tr><td>${m}</td>` + ["A", "B"].map(k =>
+      `<td>${fmt(mean(ts.map(t => get(t, state[k].y, state[k].x))))}</td>`).join("") + "</tr>").join("") + "</table>";
+}
+
+function drawPeriods() {
+  const calc = (p, s, e) => {
+    const v = D.dates.map((d, t) => d >= s && d <= e ? get(t, p.y, p.x) : null).filter(x => x !== null);
+    return { m: mean(v), n: v.length };
+  };
+  const rows = ["A", "B"].map(k => {
+    const a = calc(state[k], $("p1s").value, $("p1e").value), b = calc(state[k], $("p2s").value, $("p2e").value);
+    const d = a.m === null || b.m === null ? null : b.m - a.m;
+    return `<tr><td>지점 ${k}</td><td>${fmt(a.m)} (${a.n}일)</td><td>${fmt(b.m)} (${b.n}일)</td><td>${fmt(d, true)}</td></tr>`;
+  });
+  $("periods").innerHTML = `<table><tr><th>°C</th><th>기간 1 평균</th><th>기간 2 평균</th><th>2 − 1</th></tr>${rows.join("")}</table>`;
+}
+
+function render() {
+  $("date").value = D.dates[state.t];
+  $("slider").value = state.t;
+  $("legend").innerHTML = ["A", "B"].map(k => `<span class="dot" style="background:var(--${k.toLowerCase()})"></span>지점 ${k}`).join("");
+  drawSummary(); drawMap(); drawLine(); drawMonthly(); drawPeriods();
+}
+
+function setDay(t) { state.t = Math.max(0, Math.min(NT - 1, t)); render(); }
+$("slider").min = 0; $("slider").max = NT - 1;
+$("slider").addEventListener("input", e => setDay(Number(e.target.value)));
+$("date").min = D.dates[0]; $("date").max = D.dates[NT - 1];
+$("date").addEventListener("change", e => { const t = D.dates.indexOf(e.target.value); if (t >= 0) setDay(t); });
+$("prev").addEventListener("click", () => setDay(state.t - 1));
+$("next").addEventListener("click", () => setDay(state.t + 1));
+$("range").addEventListener("change", render);
+for (const k of ["A", "B"]) $("pick" + k).addEventListener("click", () => { state.pick = k; render(); });
+document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {
+  state.mode = b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach(o => o.setAttribute("aria-pressed", o === b));
+  render();
+}));
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => {
+  state.view = b.dataset.view;
+  document.querySelectorAll("[data-view]").forEach(o => o.setAttribute("aria-pressed", o === b));
+  drawMap();
+}));
+for (const [id, v] of [["p1s", "2023-07-01"], ["p1e", "2023-07-31"], ["p2s", "2024-07-01"], ["p2e", "2024-07-31"]]) {
+  $(id).value = v; $(id).min = D.dates[0]; $(id).max = D.dates[NT - 1];
+  $(id).addEventListener("change", drawPeriods);
+}
+addEventListener("resize", drawLine);
+
+const missing = D.sst.length - all.length;
+$("meta").textContent = `기간 ${D.dates[0]} ~ ${D.dates[NT - 1]} (${NT}일), 격자 ${NY}×${NX}, 빈 값 ${(missing / D.sst.length * 100).toFixed(1)}%. ` +
+  `CSV 대조 ${D.check.checked}칸 중 불일치 ${D.check.mismatched}칸.`;
+render();
+</script>
+</body>
+</html>

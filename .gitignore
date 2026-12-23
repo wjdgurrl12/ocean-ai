@@ -1,0 +1,15 @@
+# 수업 사진 데이터 (공개 저장소에 올리지 않음)
+SUIM.zip
+SUIM/
+
+# 연습용 노트북
+scratch.ipynb
+
+# 자동 생성
+__pycache__/
+.ipynb_checkpoints/
+
+# 스크립트로 다시 만들 수 있는 파일
+dashboard/dashboard.html
+dashboard/report.html
+labs/day02/sst_map_2024-07-24.png
