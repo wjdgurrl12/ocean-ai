@@ -29,6 +29,7 @@
     └── day03/               수중 사진(SUIM) 픽셀 집계와 CPU·GPU 시간 측정
         ├── nb01_day03.ipynb
         ├── counts_pc.csv, timing_pc.csv   (서버 결과는 *_server.csv)
+        ├── hidden_fish/     숨은 물고기 찾기: 사람·AI 대결 게임 (README.md)
         ├── fish_school/     물고기 떼 계산·속도 측정 (서버 실행법은 SERVER.md)
         ├── healing_coral/   회복하는 산호(NCA) 학습 (README.md, SERVER.md)
         └── SUIM.zip         git에 없음. 컴퓨터마다 따로 복사
