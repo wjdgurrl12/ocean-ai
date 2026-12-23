@@ -1,6 +1,12 @@
 # 수업 사진 데이터 (공개 저장소에 올리지 않음)
 SUIM.zip
 SUIM/
+labs/day03/hidden_fish/**/*.jpg
+labs/day03/hidden_fish/game.html
+labs/day03/hidden_fish/_*.html
+labs/day03/hidden_fish/*.pt
+labs/day03/hidden_fish/ai_masks/
+labs/day03/hidden_fish/hidden_fish_records*.csv
 
 # 연습용 노트북
 scratch.ipynb
